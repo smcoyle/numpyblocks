@@ -48,6 +48,22 @@
   }
   .bubble.knock { background: #fff8e8; color: #6b3d1a; font-size: 28px; }
   .bubble.noah { background: #cfe8ff; color: #1d3b8a; font-size: 42px; }
+  #addTray {
+    position: fixed; bottom: calc(88px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+    display: none; gap: 12px; background: rgba(255,255,255,.94); padding: 10px 14px; border-radius: 26px;
+    box-shadow: 0 6px 0 rgba(0,0,0,.2); z-index: 20;
+  }
+  #addTray.open { display: flex; animation: bubblePop2 .25s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes bubblePop2 { from { transform: translateX(-50%) scale(.3); } to { transform: translateX(-50%) scale(1); } }
+  .chip {
+    font-family: inherit; font-size: 28px; font-weight: 900; min-width: 70px; padding: 10px 14px; border-radius: 16px;
+    border: 5px solid; cursor: pointer; touch-action: manipulation; box-shadow: 0 4px 0 rgba(0,0,0,.25);
+  }
+  .chip:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,.25); }
+  .chip[data-n="1"] { background: #e8302f; border-color: #a81c1b; color: #fff; }
+  .chip[data-n="10"] { background: #fff; border-color: #e8302f; color: #e8302f; }
+  .chip[data-n="100"] { background: repeating-conic-gradient(#e8302f 0 25%, #ffa39b 0 50%) 0 0 / 18px 18px;
+    border-color: #a81c1b; color: #fff; text-shadow: 0 2px 0 #000, 0 0 4px #000; }
   #addBtn { background: #e8302f; font-size: 26px; }
   #goalBtn { background: #3cc24a; }
   #goalBtn.on { background: #ff8a1c; }
@@ -124,7 +140,7 @@
 <div id="banner"></div>
 <div id="goal">Make <b id="goalNum">5</b>!<div id="stars"></div></div>
 <div id="ui">
-  <button class="btn" id="addBtn">➕<span class="lbl"> Add a One</span></button>
+  <button class="btn" id="addBtn">➕<span class="lbl"> Add</span></button>
   <button class="btn" id="goalBtn">🎯<span class="lbl"> Challenge</span></button>
   <button class="btn" id="tidyBtn">🧹<span class="lbl"> Tidy Up</span></button>
   <button class="btn" id="musicBtn" title="Music">🎵</button>
@@ -132,6 +148,11 @@
   <button class="btn" id="resetBtn" title="Start over">↺</button>
 </div>
 <div id="loading">Loading Noah's Number Blocks…</div>
+<div id="addTray">
+  <button class="chip" data-n="1">1</button>
+  <button class="chip" data-n="10">10</button>
+  <button class="chip" data-n="100">100</button>
+</div>
 <script>
   // if the 3D engine can't load (no internet / very old browser), say so instead of a blank screen
   setTimeout(function () {
@@ -146,12 +167,13 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ======================= SETTINGS =======================
 const KID_NAME = 'NOAH';
-const MAX_VALUE = 20;        // biggest buddy you can build
-const MAX_CUBES = 40;        // total cubes allowed on screen
-const ARENA = 11.5;          // play area radius
+const MAX_VALUE = 1000;      // biggest buddy you can build
+const MAX_CUBES = 3000;      // total cubes allowed on screen
+const ARENA = 32;            // play area radius
 const EGG_CHANCE = 0.25;     // chance of dog / cat surprise
 const EGG_PITY = 5;          // guaranteed after this many misses
 
@@ -168,7 +190,7 @@ scene.background = new THREE.Color(0x9fdcff);
 scene.fog = new THREE.Fog(0x9fdcff, 45, 95);
 
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 250);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 900);
 // tall/narrow phone screens need the camera further back to see everyone
 const portraitFactor = () => camera.aspect < 1 ? Math.pow(1 / camera.aspect, 0.5) : 1;
 camera.position.set(0, 8, 16).multiplyScalar(portraitFactor());
@@ -180,7 +202,7 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(IS_TOUCH ? 1024 : 2048, IS_TOUCH ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 45 });
 sun.shadow.bias = -0.0005;
-scene.add(sun);
+scene.add(sun, sun.target);
 
 // ======================= HELPERS =======================
 const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, ...o });
@@ -198,7 +220,14 @@ const elasticOut = p => p >= 1 ? 1 : p <= 0 ? 0 : Math.pow(2, -10 * p) * Math.si
 const rand = (a, b) => a + Math.random() * (b - a);
 const WORDS = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve',
   'thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty'];
-const Word = n => { const w = WORDS[n] || String(n); return w[0].toUpperCase() + w.slice(1); };
+const TENS_WORDS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+function numberWords(n) {   // British style: "three hundred and forty-seven"
+  if (n >= 1000) return 'one thousand';
+  const sub100 = m => m < 20 ? WORDS[m] : TENS_WORDS[Math.floor(m / 10)] + (m % 10 ? '-' + WORDS[m % 10] : '');
+  const h = Math.floor(n / 100), r = n % 100;
+  return h ? WORDS[h] + ' hundred' + (r ? ' and ' + sub100(r) : '') : sub100(r);
+}
+const Word = n => { const w = numberWords(n); return w[0].toUpperCase() + w.slice(1); };
 
 function camRight() {
   camera.updateMatrixWorld();
@@ -211,7 +240,7 @@ function camForward() {
 }
 
 // ======================= WORLD DECORATION =======================
-const ground = new THREE.Mesh(new THREE.CircleGeometry(100, 64), M(0x7ed957, { roughness: 1 }));
+const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 64), M(0x7ed957, { roughness: 1 }));
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
 const mat = new THREE.Mesh(new THREE.CircleGeometry(ARENA + 1.2, 64), M(0x9be86f, { roughness: 1 }));
@@ -220,91 +249,106 @@ const ring = new THREE.Mesh(new THREE.RingGeometry(ARENA + 1.2, ARENA + 1.7, 64)
 ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; ring.receiveShadow = true; scene.add(ring);
 
 const trunkMat = M(0x8b5a2b), leafMats = [M(0x2e9e3e), M(0x46b34f), M(0x5cc85a)];
-for (let i = 0; i < 18; i++) {
-  const a = (i / 18) * Math.PI * 2 + rand(-0.1, 0.1), r = rand(17, 26), s = rand(0.9, 1.6);
+for (let i = 0; i < 26; i++) {
+  const a = (i / 26) * Math.PI * 2 + rand(-0.08, 0.08), r = rand(ARENA + 5, ARENA + 16), s = rand(1.2, 2.2);
   const t = new THREE.Group();
   const trunk = new THREE.Mesh(CYL, trunkMat); trunk.scale.set(0.25, 1.6, 0.25); trunk.position.y = 0.8; trunk.castShadow = true;
   t.add(trunk, blob(leafMats[i % 3], 1.2, [0, 2.3, 0]));
   t.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); t.scale.setScalar(s); scene.add(t);
 }
 const flowerCols = [0xff5c8a, 0xffe14d, 0xffffff, 0xb57bff];
-for (let i = 0; i < 40; i++) {
-  const a = rand(0, Math.PI * 2), r = rand(ARENA + 2.5, 22);
+for (let i = 0; i < 60; i++) {
+  const a = rand(0, Math.PI * 2), r = rand(ARENA + 2.5, ARENA + 14);
   scene.add(blob(M(flowerCols[i % 4]), 0.12, [Math.cos(a) * r, 0.12, Math.sin(a) * r]));
 }
 for (let i = 0; i < 6; i++) {
-  const a = (i / 6) * Math.PI * 2 + 0.4, r = 62;
-  const h = blob(M(0x6cc24a, { roughness: 1 }), rand(10, 16), [Math.cos(a) * r, -4, Math.sin(a) * r], [1.6, 0.6, 1.6]);
+  const a = (i / 6) * Math.PI * 2 + 0.4, r = ARENA + 70;
+  const h = blob(M(0x6cc24a, { roughness: 1 }), rand(20, 30), [Math.cos(a) * r, -8, Math.sin(a) * r], [1.6, 0.6, 1.6]);
   h.castShadow = false; scene.add(h);
 }
 const clouds = [];
 const cloudMat = M(0xffffff, { roughness: 1 });
-for (let i = 0; i < 7; i++) {
+for (let i = 0; i < 9; i++) {
   const c = new THREE.Group();
-  for (let k = 0; k < 4; k++) { const b = blob(cloudMat, rand(1.2, 2), [k * 1.6 - 2.4, rand(-0.3, 0.4), rand(-0.5, 0.5)]); b.castShadow = false; c.add(b); }
-  c.position.set(rand(-40, 40), rand(13, 19), rand(-35, -10));
+  for (let k = 0; k < 4; k++) { const b = blob(cloudMat, rand(2.4, 4), [k * 3.2 - 4.8, rand(-0.6, 0.8), rand(-1, 1)]); b.castShadow = false; c.add(b); }
+  c.position.set(rand(-130, 130), rand(26, 38), rand(-110, -55));
   c.userData.speed = rand(0.3, 0.8);
   scene.add(c); clouds.push(c);
 }
 
 // ======================= BUDDY LOOKS =======================
+// Colours follow the show's place-value style:
+//  ones     : every digit has its own colour (7 = rainbow)
+//  tens     : columns of 10. 10-19 = white with red borders; 20s = light orange with orange borders,
+//             30s = yellow, 40s = green ... 70s = rainbow borders, 90s = grey
+//  hundreds : big 10x10 checkerboard squares in the hundreds-digit colour, stacked front-to-back
+//  1000     : one giant 10x10x10 red cube
 const COLORS = { 1: 0xe8302f, 2: 0xff8a1c, 3: 0xffd21f, 4: 0x3cc24a, 5: 0x2fb4f5, 6: 0x8b52dc, 8: 0xff4fa8, 9: 0x9ba5b0 };
 const RAINBOW = [0xe8302f, 0xff8a1c, 0xffd21f, 0x3cc24a, 0x2fb4f5, 0x3f51d8, 0x8b52dc];
 const TEN_RED = 0xe8302f;
-function cubeColor(n, i) {
-  if (n >= 10) {
-    const tensCubes = Math.floor(n / 10) * 10;
-    if (i < tensCubes) return 'ten';
-    return cubeColor(n % 10, i - tensCubes);
-  }
-  if (n === 7) return RAINBOW[i % 7];
-  return COLORS[n];
-}
-function mainColor(n) { if (n >= 10) return TEN_RED; if (n === 7) return 0x8b52dc; return COLORS[n]; }
+const tint = (c, k) => new THREE.Color(c).lerp(new THREE.Color(0xffffff), k).getHex();
+const digitColor = (d, i = 0) => d === 7 ? RAINBOW[i % 7] : COLORS[d];
+const leadDigit = n => n >= 1000 ? 1 : n >= 100 ? Math.floor(n / 100) : n >= 20 ? Math.floor(n / 10) : n >= 10 ? 1 : n;
+function mainColor(n) { const d = leadDigit(n); return d === 7 ? 0x8b52dc : COLORS[d]; }
 const cssColor = n => '#' + new THREE.Color(mainColor(n)).getHexString();
 
-// shapes: 4 = square, 6 = 2x3, 8 = 2x4, 9 = 3x3, others = towers. 11-20 = ten-towers + a friend beside.
+// small shapes: 4 = square, 6 = 2x3, 8 = 2x4, 9 = 3x3, others = towers
 const SHAPE_W = { 4: 2, 6: 2, 8: 2, 9: 3 };
+// every cube: position, colour, border colour (tens only) and which place-value group it belongs to
 function layout(n) {
-  const pts = [];
-  if (n <= 10) {
-    const w = SHAPE_W[n] || 1;
-    for (let i = 0; i < n; i++) pts.push([i % w, Math.floor(i / w)]);
+  const cubes = [];
+  const add = (x, y, z, color, border, group) => cubes.push({ x, y, z, color, border, group });
+  if (n >= 1000) {
+    for (let z = 0; z < 10; z++) for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++)
+      add(x, y, -z, (x + y + z) % 2 ? 0xe8302f : 0xff7a6e, null, 'k');
   } else {
-    const tens = Math.floor(n / 10), r = n % 10;
-    for (let t = 0; t < tens; t++) for (let i = 0; i < 10; i++) pts.push([t, i]);
-    const w = SHAPE_W[r] || 1;
-    for (let i = 0; i < r; i++) pts.push([tens + (i % w), Math.floor(i / w)]);
+    const h = Math.floor(n / 100), t = Math.floor((n % 100) / 10), o = n % 10;
+    let x0 = 0;
+    for (let k = 0; k < h; k++) {
+      const c = digitColor(h, k), light = tint(c, 0.6);
+      for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) add(x, y, -k, (x + y) % 2 ? light : c, null, 'h');
+    }
+    if (h) x0 = 10;
+    for (let k = 0; k < t; k++) {
+      const border = t === 1 ? TEN_RED : digitColor(t, k);
+      const body = t === 1 ? 0xffffff : tint(border, 0.62);
+      for (let y = 0; y < 10; y++) add(x0 + k, y, 0, body, border, 't');
+    }
+    x0 += t;
+    const w = SHAPE_W[o] || 1;
+    for (let i = 0; i < o; i++) add(x0 + (i % w), Math.floor(i / w), 0, digitColor(o, i), null, 'o');
   }
-  const maxX = Math.max(...pts.map(p => p[0])), maxY = Math.max(...pts.map(p => p[1]));
-  const off = maxX / 2;
-  return { pts: pts.map(([x, y]) => [x - off, y]), width: maxX + 1, height: maxY + 1 };
+  let maxX = 0, maxY = 0, minZ = 0;
+  for (const c of cubes) { maxX = Math.max(maxX, c.x); maxY = Math.max(maxY, c.y); minZ = Math.min(minZ, c.z); }
+  const offX = maxX / 2, offZ = minZ / 2;
+  for (const c of cubes) { c.x -= offX; c.z -= offZ; }
+  return { cubes, width: maxX + 1, depth: 1 - minZ, height: maxY + 1, frontZ: -offZ };
 }
 
-const cubeGeo = new RoundedBoxGeometry(1, 1, 1, 4, 0.1);
-const panelGeo = new THREE.PlaneGeometry(0.76, 0.76);
+const cubeGeoRound = new RoundedBoxGeometry(1, 1, 1, 2, 0.09);
+const cubeGeoFlat = new THREE.BoxGeometry(0.97, 0.97, 0.97);   // cheaper cubes for giant buddies
+// the light "window" in the middle of every face of a bordered (tens) cube
+const panelGeo = mergeGeometries([
+  new THREE.BoxGeometry(0.74, 0.74, 1.012), new THREE.BoxGeometry(1.012, 0.74, 0.74), new THREE.BoxGeometry(0.74, 1.012, 0.74),
+]);
 const armGeo = new THREE.CapsuleGeometry(0.1, 0.32, 4, 10);
 const mouthGeo = new THREE.TorusGeometry(0.15, 0.035, 8, 20, Math.PI);
 const WHITE = M(0xffffff, { roughness: 0.3 }), BLACK = M(0x161616, { roughness: 0.3 }), MOUTH = M(0x3a1020);
-const PANEL_SPOTS = [
-  [[0, 0, 0.502], [0, 0, 0]], [[0, 0, -0.502], [0, Math.PI, 0]],
-  [[0.502, 0, 0], [0, Math.PI / 2, 0]], [[-0.502, 0, 0], [0, -Math.PI / 2, 0]],
-  [[0, 0.502, 0], [-Math.PI / 2, 0, 0]], [[0, -0.502, 0], [Math.PI / 2, 0, 0]],
-];
 
 function makeLabel(n) {
   const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
   const g = cv.getContext('2d');
-  g.font = '900 104px "Arial Rounded MT Bold", "Comic Sans MS", Arial, sans-serif';
+  const s = String(n);
+  g.font = `900 ${s.length >= 4 ? 84 : 104}px "Arial Rounded MT Bold", "Comic Sans MS", Arial, sans-serif`;
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  g.lineWidth = 22; g.strokeStyle = '#222'; g.strokeText(String(n), 128, 70);
-  g.lineWidth = 10; g.strokeStyle = '#fff'; g.strokeText(String(n), 128, 70);
-  if (n === 7) {
-    const gr = g.createLinearGradient(80, 20, 176, 120);
+  g.lineWidth = 22; g.strokeStyle = '#222'; g.strokeText(s, 128, 70);
+  g.lineWidth = 10; g.strokeStyle = '#fff'; g.strokeText(s, 128, 70);
+  if (leadDigit(n) === 7) {
+    const gr = g.createLinearGradient(40, 20, 216, 120);
     RAINBOW.forEach((c, i) => gr.addColorStop(i / 6, '#' + new THREE.Color(c).getHexString()));
     g.fillStyle = gr;
   } else g.fillStyle = cssColor(n);
-  g.fillText(String(n), 128, 70);
+  g.fillText(s, 128, 70);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
   spr.scale.set(1.6, 0.8, 1);
@@ -335,36 +379,43 @@ class Buddy {
   }
   build() {
     const L = this.L = layout(this.value);
-    // cubes
-    L.pts.forEach(([x, y], i) => {
-      const c = cubeColor(this.value, i);
-      let mesh;
-      if (c === 'ten') {
-        const m = M(TEN_RED), pm = M(0xffffff);
-        this.materials.push(m, pm);
-        mesh = new THREE.Mesh(cubeGeo, m);
-        for (const [p, r] of PANEL_SPOTS) {
-          const panel = new THREE.Mesh(panelGeo, pm);
-          panel.position.set(...p); panel.rotation.set(...r);
-          panel.userData.index = i;
-          mesh.add(panel);
-        }
-      } else {
-        const m = M(c); this.materials.push(m);
-        mesh = new THREE.Mesh(cubeGeo, m);
-      }
-      mesh.position.set(x, y + 0.5, 0);
-      mesh.castShadow = true; mesh.receiveShadow = true;
-      mesh.userData.index = i;
-      this.body.add(mesh);
+    const n = L.cubes.length;
+    // all cubes of a buddy are drawn in ONE go (instancing) so even 1000 stays smooth on phones
+    const cm = M(0xffffff); this.materials.push(cm);
+    const cubes = this.cubeMesh = new THREE.InstancedMesh(n > 150 ? cubeGeoFlat : cubeGeoRound, cm, n);
+    const m4 = new THREE.Matrix4(), col = new THREE.Color();
+    const bordered = [];
+    L.cubes.forEach((c, i) => {
+      cubes.setMatrixAt(i, m4.makeTranslation(c.x, c.y + 0.5, c.z));
+      cubes.setColorAt(i, col.set(c.border ?? c.color));
+      if (c.border != null) bordered.push(i);
     });
-    // face on top row
+    cubes.castShadow = true; cubes.receiveShadow = true;
+    cubes.computeBoundingSphere();
+    this.body.add(cubes);
+    this.panelMesh = null;
+    if (bordered.length) {
+      const pm = M(0xffffff); this.materials.push(pm);
+      const panels = this.panelMesh = new THREE.InstancedMesh(panelGeo, pm, bordered.length);
+      bordered.forEach((ci, j) => {
+        const c = L.cubes[ci];
+        panels.setMatrixAt(j, m4.makeTranslation(c.x, c.y + 0.5, c.z));
+        panels.setColorAt(j, col.set(c.color));
+      });
+      panels.receiveShadow = true;
+      panels.userData.indexMap = bordered;
+      panels.computeBoundingSphere();
+      this.body.add(panels);
+    }
+    // face on the front of the top row
+    const front = L.cubes.filter(c => Math.abs(c.z - L.frontZ) < 0.01);
     const topY = L.height - 1;
-    const topRow = L.pts.filter(p => p[1] === topY);
-    this.faceX = topRow.reduce((s, p) => s + p[0], 0) / topRow.length;
+    const topRow = front.filter(c => c.y === topY);
+    this.faceX = topRow.reduce((s, c) => s + c.x, 0) / topRow.length;
+    const fs = this.faceScale = Math.min(4, 1 + (topRow.length - 1) * 0.3);
     const face = this.face = new THREE.Group();
-    face.position.set(this.faceX, topY + 0.55, 0.5);
-    face.scale.setScalar(Math.min(1.5, 1 + (topRow.length - 1) * 0.3));
+    face.position.set(this.faceX, topY + 0.55 - (fs - 1) * 0.35, L.frontZ + 0.5);
+    face.scale.setScalar(fs);
     this.eyes = [];
     for (const s of [-1, 1]) {
       const eye = new THREE.Group(); eye.position.set(s * 0.2, 0.08, 0);
@@ -379,25 +430,28 @@ class Buddy {
     this.body.add(face);
     // arms
     const ay = Math.max(0, topY - 1);
-    const row = L.pts.filter(p => p[1] === ay);
-    const minX = Math.min(...row.map(p => p[0])), maxX = Math.max(...row.map(p => p[0]));
-    const idxL = L.pts.findIndex(p => p[1] === ay && p[0] === minX);
-    const idxR = L.pts.findIndex(p => p[1] === ay && p[0] === maxX);
-    const armColor = i => { const c = cubeColor(this.value, i); return new THREE.Color(c === 'ten' ? TEN_RED : c).multiplyScalar(0.85); };
+    const row = front.filter(c => c.y === ay);
+    let cl = row[0], cr = row[0];
+    for (const c of row) { if (c.x < cl.x) cl = c; if (c.x > cr.x) cr = c; }
+    const as = Math.min(3, fs);
     this.arms = [];
-    for (const [s, x, idx] of [[-1, minX - 0.5, idxL], [1, maxX + 0.5, idxR]]) {
-      const pivot = new THREE.Group(); pivot.position.set(x, ay + 0.62, 0);
-      const am = M(armColor(idx)); this.materials.push(am);
+    for (const [s, c] of [[-1, cl], [1, cr]]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(c.x + s * 0.5, ay + 0.62, 0);
+      pivot.scale.setScalar(as);
+      const am = M(new THREE.Color(c.border ?? c.color).multiplyScalar(0.85)); this.materials.push(am);
       const arm = new THREE.Mesh(armGeo, am); arm.position.y = -0.24; arm.castShadow = true;
       pivot.add(arm); pivot.userData.side = s;
       this.body.add(pivot); this.arms.push(pivot);
     }
-    // number label
+    // number label (bigger for bigger buddies)
     this.label = makeLabel(this.value);
-    this.label.position.set(this.faceX, L.height + 0.6, 0);
+    const ls = Math.min(3.2, Math.max(1, L.height / 4, L.width / 5));
+    this.label.scale.set(1.6 * ls, 0.8 * ls, 1);
+    this.label.position.set(this.faceX, L.height + 0.3 + 0.4 * ls, 0);
     this.body.add(this.label);
   }
-  get radius() { return this.L.width / 2 + 0.35; }
+  get radius() { return Math.hypot(this.L.width / 2, this.L.depth / 2) + 0.35; }
   update(dt, t) {
     const k = 1 - Math.exp(-dt * (this.dragging ? 25 : 8));
     this.root.position.x += (this.target.x - this.root.position.x) * k;
@@ -457,6 +511,7 @@ class Buddy {
     this.disposed = true;
     scene.remove(this.root);
     this.materials.forEach(m => m.dispose());
+    this.cubeMesh.dispose(); if (this.panelMesh) this.panelMesh.dispose();
     this.label.material.map.dispose(); this.label.material.dispose();
     const i = buddies.indexOf(this); if (i >= 0) buddies.splice(i, 1);
   }
@@ -737,7 +792,8 @@ function makeDog() {
 function dogDelivery(b) {
   if (!b || b.disposed) return;
   const { group: dog, head, tongue } = makeDog();
-  dog.position.set(b.faceX, b.L.height + 0.62, 0.05);
+  const dogS = Math.min(3, b.faceScale);
+  dog.position.set(b.faceX, b.L.height + 0.62 * dogS, b.L.frontZ - 0.45);
   b.body.add(dog);
   dog.scale.setScalar(0.001);
   // knock-knock-knock first... then the delivery dog pops out!
@@ -778,12 +834,12 @@ function dogDelivery(b) {
     if (!barked && t >= BARK_AT) { barked = true; sfx.bark(); }
     const st = t - SHOUT;
     const sIn = st > 0 ? elasticOut(Math.min(1, st / 0.6)) : 0, sOut = t > dur - 0.25 ? Math.max(0, (dur - t) / 0.25) : 1;
-    dog.scale.setScalar(Math.max(0.001, sIn * sOut * 1.35));
+    dog.scale.setScalar(Math.max(0.001, sIn * sOut * 1.35 * dogS));
     head.rotation.z = Math.sin(t * 9) * 0.18;
     head.rotation.x = Math.sin(t * 6) * 0.08;
     tongue.scale.y = 0.05 + Math.abs(Math.sin(t * 12)) * 0.04;
-    if (shouted) { dog.getWorldPosition(wp); wp.y += 0.9 * b.body.scale.y; }
-    else { wp.set(b.faceX, b.L.height + 1.0, 0); b.body.localToWorld(wp); }
+    if (shouted) { dog.getWorldPosition(wp); wp.y += 0.9 * dogS * b.body.scale.y; }
+    else { wp.set(b.faceX, b.L.height + 1.0, b.L.frontZ); b.body.localToWorld(wp); }
     placeBubble(bubble, wp);
     if (t >= dur) { b.body.remove(dog); b.face.visible = true; b.label.visible = true; bubble.remove(); return false; }
     return true;
@@ -987,8 +1043,16 @@ function merge(a, b) {
 function split(b, index) {
   const n = b.value;
   if (n <= 1) { b.hop = { t: 0, dur: 0.45, h: 0.8 }; b.wiggle = 1; sfx.pick(); say('One!'); return; }
-  let A = index, B = n - index;
-  if (A <= 0 || A >= n) { A = Math.floor(n / 2); B = n - A; }
+  let A, B;
+  if (n <= 20) {   // small buddies split right where you tap
+    A = index; B = n - index;
+    if (A <= 0 || A >= n) { A = Math.floor(n / 2); B = n - A; }
+  } else {         // big buddies split by place value: tap the ones, a ten, or a hundred
+    const g = b.L.cubes[index]?.group || 'o';
+    B = g === 'o' ? n % 10 : g === 't' ? 10 : 100;
+    if (B <= 0 || B >= n) B = n % 100 ? n % 100 : 10;   // e.g. 100 -> 90 + 10
+    A = n - B;
+  }
   const pos = b.target.clone(), yaw = b.root.rotation.y;
   const right = camRight();
   b.dispose();
@@ -1031,19 +1095,22 @@ function separate(dt) {
 function freeSpot(clear = 1.2) {
   // pick a spot that's on-screen: spread along the camera's left-right axis
   const right = camRight(), fwd = camForward(), wide = camera.aspect < 0.9 ? 3.2 : 6.5;
-  for (let k = 0; k < 50; k++) {
-    const sx = rand(-wide, wide) * (1 + k * 0.01), sz = rand(-3.5, 2.5);
-    const x = right.x * sx + fwd.x * sz, z = right.z * sx + fwd.z * sz;
+  const cx = controls.target.x, cz = controls.target.z;
+  for (let k = 0; k < 80; k++) {
+    const grow = 1 + k * 0.05;
+    const sx = rand(-wide, wide) * grow, sz = rand(-3.5, 2.5) * grow;
+    const x = cx + right.x * sx + fwd.x * sz, z = cz + right.z * sx + fwd.z * sz;
     if (buddies.every(b => Math.hypot(b.target.x - x, b.target.z - z) > b.radius + clear)) return [x, z];
   }
   return [rand(-4, 4), rand(-4, 4)];
 }
-function spawnOne(silent) {
-  if (totalCubes() >= MAX_CUBES) { showBanner('So many buddies!'); sfx.nope(); return null; }
-  const [x, z] = freeSpot();
-  const b = new Buddy(1, x, z, { pop: 1 });
-  b.drop = { y: 9, v: 0 };
-  if (!silent) say('One!');
+function spawnOne(silent, v = 1) {
+  if (totalCubes() + v > MAX_CUBES) { showBanner('So many blocks!'); sfx.nope(); return null; }
+  const r = v >= 100 ? 7.4 : v >= 10 ? 0.9 : 0.7;
+  const [x, z] = freeSpot(1.2 + r);
+  const b = new Buddy(v, x, z, { pop: 1 });
+  b.drop = { y: v >= 100 ? 16 : 9, v: 0 };
+  if (!silent) say(Word(v) + '!');
   return b;
 }
 
@@ -1051,18 +1118,24 @@ function tidy() {
   const right = camRight(), fwd = camForward();
   const sorted = [...buddies].sort((a, b) => a.value - b.value);
   const rows = [[]]; let w = 0;
+  const maxRow = Math.max(camera.aspect < 0.9 ? 8 : 18, ...sorted.map(b => b.L.width + 1.1));
   for (const b of sorted) {
     const bw = b.L.width + 1.1;
-    if (w + bw > (camera.aspect < 0.9 ? 8 : 18) && rows[rows.length - 1].length) { rows.push([]); w = 0; }
+    if (w + bw > maxRow && rows[rows.length - 1].length) { rows.push([]); w = 0; }
     rows[rows.length - 1].push(b); w += bw;
   }
+  // rows get as much depth as their deepest buddy (hundreds are thick!)
+  const depths = rows.map(row => Math.max(...row.map(b => b.L.depth)) + 1.8);
+  const totalDepth = depths.reduce((s, d) => s + d, 0);
+  let zAcc = -totalDepth / 2;
+  const cx0 = controls.target.x, cz0 = controls.target.z;
   rows.forEach((row, r) => {
     const total = row.reduce((s, b) => s + b.L.width + 1.1, 0);
     let x = -total / 2;
-    const depth = (r - (rows.length - 1) / 2) * 2.8;
+    const depth = zAcc + depths[r] / 2; zAcc += depths[r];
     for (const b of row) {
       const cx = x + (b.L.width + 1.1) / 2;
-      b.target.set(0, 0, 0).addScaledVector(right, cx).addScaledVector(fwd, depth);
+      b.target.set(cx0, 0, cz0).addScaledVector(right, cx).addScaledVector(fwd, depth);
       b.hop = { t: 0, dur: 0.5, h: 0.7 };
       x += b.L.width + 1.1;
     }
@@ -1078,14 +1151,14 @@ function newGoal() {
   const have = new Set(buddies.map(b => b.value));
   const choices = [];
   // challenges start small and grow all the way to 20 as stars are earned
-  const maxGoal = Math.min(MAX_VALUE, 6 + stars * 2);
+  const maxGoal = Math.min(100, 6 + stars * 2);
   for (let n = 2; n <= maxGoal; n++) if (!have.has(n)) choices.push(n);
   goal = choices.length ? choices[Math.floor(Math.random() * choices.length)] : Math.floor(rand(2, 11));
-  while (totalCubes() < goal) { if (!spawnOne(true)) break; }
+  while (totalCubes() < goal) { if (!spawnOne(true, goal - totalCubes() >= 10 ? 10 : 1)) break; }
   goalNum.textContent = goal; goalNum.style.color = cssColor(goal);
   starsEl.textContent = stars ? '⭐'.repeat(Math.min(stars, 10)) + (stars > 10 ? ` x${stars}` : '') : '';
   goalEl.style.display = 'block';
-  say(`Can you make ${WORDS[goal]}?`);
+  say(`Can you make ${numberWords(goal)}?`);
 }
 function checkChallenge() {
   if (!goal || goalWaiting) return;
@@ -1097,7 +1170,7 @@ function checkChallenge() {
     showBanner(`🎉 You made ${num(goal)}! 🎉`);
     confetti(winner.target, 3, 90, 1.4);
     sfx.tada();
-    say(`Hooray! You made ${WORDS[goal]}!`);
+    say(`Hooray! You made ${numberWords(goal)}!`);
     starsEl.textContent = '⭐'.repeat(Math.min(stars, 10)) + (stars > 10 ? ` x${stars}` : '');
   }, 900);
   setTimeout(() => { if (goal) newGoal(); }, 4200);
@@ -1119,6 +1192,7 @@ function pick() {
   const hit = raycaster.intersectObjects(meshes, false)[0];
   if (!hit) return null;
   let o = hit.object, index;
+  if (o.isInstancedMesh && hit.instanceId != null) index = o.userData.indexMap ? o.userData.indexMap[hit.instanceId] : hit.instanceId;
   while (o) {
     if (index === undefined && o.userData.index !== undefined) index = o.userData.index;
     if (o.userData.buddy) return { buddy: o.userData.buddy, index: index ?? o.userData.buddy.value - 1 };
@@ -1209,7 +1283,12 @@ let interactions = 0;
 function interacted() { if (++interactions === 4) document.getElementById('hint').style.opacity = 0; }
 
 // buttons
-document.getElementById('addBtn').onclick = () => { ensureAudio(); spawnOne(); };
+const addTray = document.getElementById('addTray');
+document.getElementById('addBtn').onclick = () => { ensureAudio(); addTray.classList.toggle('open'); };
+addTray.querySelectorAll('.chip').forEach(c => c.onclick = () => {
+  ensureAudio(); spawnOne(false, +c.dataset.n); addTray.classList.remove('open');
+});
+canvas.addEventListener('pointerdown', () => addTray.classList.remove('open'));
 document.getElementById('tidyBtn').onclick = () => { ensureAudio(); tidy(); };
 const goalBtn = document.getElementById('goalBtn');
 goalBtn.onclick = () => {
@@ -1243,6 +1322,8 @@ addEventListener('keydown', e => {
   if (e.key === 'd' && buddies.length) dogDelivery(buddies[Math.floor(Math.random() * buddies.length)]);
   if (e.key === 'c') { const b = buddies[0]; catMeowah(b ? b.target.clone().add(new THREE.Vector3(1.4, 0, 1)) : new THREE.Vector3()); }
   if (e.key === '1') spawnOne();
+  if (e.key === '0') spawnOne(false, 10);
+  if (e.key === 'h') spawnOne(false, 100);
   if (e.key === 'n') noahCat.show();
 });
 
@@ -1270,15 +1351,38 @@ document.addEventListener('visibilitychange', () => {
 
 // keep tall buddies (like 10s and 20) in view, and step back on narrow phone screens
 function fitCamera(dt) {
-  let H = 1;
-  for (const b of buddies) H = Math.max(H, b.L.height);
   const pf = portraitFactor();
-  controls.maxDistance = Math.min(50, 28 * pf);
-  const need = Math.min(controls.maxDistance, Math.max(8, H * 1.75 + 5) * pf);
+  let H = 1, x0 = -4, x1 = 4, z0 = -4, z1 = 4;
+  if (buddies.length) { x0 = z0 = Infinity; x1 = z1 = -Infinity; }
+  for (const b of buddies) {
+    H = Math.max(H, b.L.height);
+    const r = b.radius;
+    x0 = Math.min(x0, b.target.x - r); x1 = Math.max(x1, b.target.x + r);
+    z0 = Math.min(z0, b.target.z - r); z1 = Math.max(z1, b.target.z + r);
+  }
+  const span = Math.max(x1 - x0, z1 - z0);
+  const vfov = THREE.MathUtils.degToRad(camera.fov), hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
+  const needW = (span * 0.55) / Math.tan(Math.min(vfov, hfov) / 2) + 2;   // see everybody side to side
+  const needH = (H * 1.75 + 5) * pf;                                       // see the tallest buddy
+  const need = Math.min(170, Math.max(8 * pf, needH, needW));
+  controls.maxDistance = Math.max(28 * pf, need * 1.5);
   const k = 1 - Math.exp(-dt * 2);
-  controls.minDistance += (need - controls.minDistance) * k;
-  const ty = Math.min(5, Math.max(1.5, H * 0.48));
+  if (!drag || !drag.moved) {   // don't move the camera while a buddy is being dragged
+    controls.minDistance += (need - controls.minDistance) * k;
+    const dx = ((x0 + x1) / 2 - controls.target.x) * k * 0.5, dz = ((z0 + z1) / 2 - controls.target.z) * k * 0.5;
+    controls.target.x += dx; controls.target.z += dz;
+    camera.position.x += dx; camera.position.z += dz;
+  }
+  const ty = Math.min(6, Math.max(1.5, H * 0.48));
   controls.target.y += (ty - controls.target.y) * k;
+  // fog, sunlight and shadows follow along so big scenes still look nice
+  const dist = camera.position.distanceTo(controls.target);
+  scene.fog.near = dist + 25; scene.fog.far = dist + 120;
+  const S = Math.min(90, Math.max(16, span * 0.6 + H));
+  const sc = sun.shadow.camera;
+  if (Math.abs(S - sc.right) > 0.5) { sc.left = sc.bottom = -S; sc.right = sc.top = S; sc.far = S * 3 + 40; sc.updateProjectionMatrix(); }
+  sun.target.position.set(controls.target.x, 0, controls.target.z);
+  sun.position.set(controls.target.x + 0.4 * (S + 20), 0.85 * (S + 20), controls.target.z + 0.5 * (S + 20));
 }
 
 document.getElementById('loading')?.remove();
@@ -1293,7 +1397,7 @@ function tick(dt) {
   separate(dt);
   for (let i = effects.length - 1; i >= 0; i--) if (!effects[i].update(dt)) effects.splice(i, 1);
   noahCat.update(dt);
-  for (const c of clouds) { c.position.x += c.userData.speed * dt; if (c.position.x > 50) c.position.x = -50; }
+  for (const c of clouds) { c.position.x += c.userData.speed * dt; if (c.position.x > 130) c.position.x = -130; }
   renderer.render(scene, camera);
 }
 renderer.setAnimationLoop(() => tick(Math.min(clock.getDelta(), 0.05)));
