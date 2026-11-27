@@ -90,11 +90,11 @@
   .bubble.cat { background: #ffc4dc; color: #8b1a5a; font-size: 40px; }
   @keyframes bubblePop { from { transform: translate(-50%, -100%) scale(0); } to { transform: translate(-50%, -100%) scale(1); } }
 
-  @media (max-width: 760px) {
+  @media (max-width: 760px), (max-height: 520px) {
     #title { font-size: 22px; top: calc(8px + env(safe-area-inset-top)); }
-    #hint { font-size: 15px; top: calc(50px + env(safe-area-inset-top)); white-space: normal; width: 86vw; padding: 6px 12px; }
-    #ui { gap: 8px; }
-    .btn { font-size: 24px; padding: 10px 13px; min-width: 52px; }
+    #hint { font-size: 15px; top: calc(50px + env(safe-area-inset-top)); white-space: normal; width: 86vw; max-width: 560px; padding: 6px 12px; }
+    #ui { gap: 6px; flex-wrap: nowrap; }
+    .btn { font-size: 22px; padding: 9px 10px; min-width: 48px; }
     .lbl { display: none; }
     #banner { font-size: 40px; top: 110px; -webkit-text-stroke: 2px #2a2a2a; }
     #goal { top: calc(6px + env(safe-area-inset-top)); right: 8px; font-size: 18px; padding: 4px 12px; border-width: 3px; }
@@ -102,6 +102,10 @@
     #stars { font-size: 14px; }
     .bubble { font-size: 20px; padding: 8px 14px; border-width: 4px; }
     .bubble.dog { font-size: 22px; } .bubble.cat { font-size: 28px; } .bubble.knock { font-size: 20px; }
+  }
+  @media (max-height: 520px) {
+    #hint { display: none; }
+    #banner { top: 50px; }
   }
 </style>
 <script type="importmap">
@@ -165,7 +169,7 @@ scene.fog = new THREE.Fog(0x9fdcff, 45, 95);
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 250);
 // tall/narrow phone screens need the camera further back to see everyone
-const portraitFactor = () => camera.aspect < 1 ? Math.pow(1 / camera.aspect, 0.75) : 1;
+const portraitFactor = () => camera.aspect < 1 ? Math.pow(1 / camera.aspect, 0.5) : 1;
 camera.position.set(0, 8, 16).multiplyScalar(portraitFactor());
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x88aa66, 1.4));
@@ -228,7 +232,7 @@ for (let i = 0; i < 40; i++) {
   scene.add(blob(M(flowerCols[i % 4]), 0.12, [Math.cos(a) * r, 0.12, Math.sin(a) * r]));
 }
 for (let i = 0; i < 6; i++) {
-  const a = (i / 6) * Math.PI * 2 + 0.4, r = 45;
+  const a = (i / 6) * Math.PI * 2 + 0.4, r = 62;
   const h = blob(M(0x6cc24a, { roughness: 1 }), rand(10, 16), [Math.cos(a) * r, -4, Math.sin(a) * r], [1.6, 0.6, 1.6]);
   h.castShadow = false; scene.add(h);
 }
