@@ -5,7 +5,7 @@ Put any of these files in this folder and the game will use them instead of the 
 
 | File           | Replaces                                                        |
 |----------------|-----------------------------------------------------------------|
-| `delivery.mp3` | the robot voice saying "Delivery! For Noah!" (the 3 knocks still play first) |
+| `delivery.mp3` | the 3 knocks + "DELIVERY!" (the knock bubbles are timed to knocks at 0.10s / 0.30s / 0.55s and "DELIVERY!" at ~0.97s — change `KNOCKS` / `SHOUT` in `dogDelivery()` in index.html if you swap in a different clip). The robot voice still adds "For Noah!" at the end. |
 | `meowah.mp3`   | the cat's "Meowah!"                                             |
 | `music.mp3`    | the built-in background tune (loops forever)                   |
 
