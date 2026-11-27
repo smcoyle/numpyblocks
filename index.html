@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Number Buddies 3D</title>
+<style>
+  html, body {
+    margin: 0; height: 100%; height: 100dvh; overflow: hidden; background: #9fdcff;
+    -webkit-touch-callout: none; overscroll-behavior: none;
+    font-family: "Comic Sans MS", "Chalkboard SE", "Trebuchet MS", sans-serif;
+    user-select: none; -webkit-user-select: none; touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  canvas { display: block; touch-action: none; }
+
+  #title {
+    position: fixed; top: 10px; left: 14px; font-size: 30px; font-weight: 900; color: #fff;
+    -webkit-text-stroke: 2px #2a3d6b; text-shadow: 0 4px 0 rgba(0,0,0,.2); pointer-events: none;
+  }
+  #title span:nth-child(1){color:#e8302f} #title span:nth-child(2){color:#ff8a1c}
+  #title span:nth-child(3){color:#ffd21f} #title span:nth-child(4){color:#3cc24a}
+  #title span:nth-child(5){color:#2fb4f5} #title span:nth-child(6){color:#8b52dc}
+
+  #hint {
+    position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
+    background: rgba(255,255,255,.88); border-radius: 20px; padding: 8px 18px;
+    font-size: 20px; font-weight: bold; color: #2a3d6b; pointer-events: none;
+    transition: opacity 1s; text-align: center; white-space: nowrap;
+  }
+
+  #ui {
+    position: fixed; bottom: calc(14px + env(safe-area-inset-bottom)); left: 0; right: 0; display: flex; justify-content: center;
+    gap: 12px; flex-wrap: wrap; pointer-events: none; padding: 0 10px;
+  }
+  .btn {
+    pointer-events: auto; font-size: 22px; font-weight: bold; padding: 12px 22px; border: none;
+    border-radius: 999px; box-shadow: 0 6px 0 rgba(0,0,0,.25); cursor: pointer; color: #fff;
+    font-family: inherit; -webkit-text-stroke: 0; text-shadow: 0 2px 0 rgba(0,0,0,.25);
+  }
+  .btn:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,.25); }
+  .btn { touch-action: manipulation; }
+  .btn.off { opacity: .45; }
+  #musicBtn { background: #ff4fa8; }
+  #loading {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+    font-size: 34px; font-weight: 900; color: #fff; -webkit-text-stroke: 2px #2a3d6b; background: #9fdcff; z-index: 50; padding: 20px;
+  }
+  .bubble.knock { background: #fff8e8; color: #6b3d1a; font-size: 28px; }
+  #addBtn { background: #e8302f; font-size: 26px; }
+  #goalBtn { background: #3cc24a; }
+  #goalBtn.on { background: #ff8a1c; }
+  #tidyBtn { background: #2fb4f5; }
+  #soundBtn { background: #8b52dc; }
+  #resetBtn { background: #9ba5b0; }
+
+  #banner {
+    position: fixed; top: 96px; left: 50%; transform: translateX(-50%) scale(0);
+    font-size: 64px; font-weight: 900; color: #fff; -webkit-text-stroke: 3px #2a2a2a;
+    text-shadow: 0 6px 0 rgba(0,0,0,.25); pointer-events: none; white-space: nowrap;
+  }
+  #banner.show { animation: bannerPop 2.2s ease-out forwards; }
+  @keyframes bannerPop {
+    0% { transform: translateX(-50%) scale(0); opacity: 1; }
+    12% { transform: translateX(-50%) scale(1.25); }
+    22% { transform: translateX(-50%) scale(1); }
+    80% { transform: translateX(-50%) scale(1); opacity: 1; }
+    100% { transform: translateX(-50%) scale(.8); opacity: 0; }
+  }
+
+  #goal {
+    position: fixed; top: 10px; right: 14px; background: #fff; border: 4px solid #2a3d6b;
+    border-radius: 22px; padding: 6px 18px; font-size: 26px; font-weight: 900; color: #2a3d6b;
+    display: none; pointer-events: none; text-align: center;
+  }
+  #goal b { font-size: 44px; -webkit-text-stroke: 2px #2a2a2a; }
+  #stars { font-size: 20px; }
+
+  .bubble {
+    position: fixed; transform: translate(-50%, -100%); background: #fff; border: 5px solid #222;
+    border-radius: 26px; padding: 10px 20px; font-size: 30px; font-weight: 900; white-space: nowrap;
+    pointer-events: none; color: #222; animation: bubblePop .4s cubic-bezier(.2,1.8,.4,1);
+    z-index: 10;
+  }
+  .bubble::after {
+    content: ""; position: absolute; left: 50%; bottom: -22px; transform: translateX(-50%);
+    border-left: 14px solid transparent; border-right: 14px solid transparent; border-top: 22px solid #222;
+  }
+  .bubble.dog { background: #ffe14d; color: #b3261e; font-size: 34px; }
+  .bubble.cat { background: #ffc4dc; color: #8b1a5a; font-size: 40px; }
+  @keyframes bubblePop { from { transform: translate(-50%, -100%) scale(0); } to { transform: translate(-50%, -100%) scale(1); } }
+
+  @media (max-width: 760px) {
+    #title { font-size: 22px; top: calc(8px + env(safe-area-inset-top)); }
+    #hint { font-size: 15px; top: calc(50px + env(safe-area-inset-top)); white-space: normal; width: 86vw; padding: 6px 12px; }
+    #ui { gap: 8px; }
+    .btn { font-size: 24px; padding: 10px 13px; min-width: 52px; }
+    .lbl { display: none; }
+    #banner { font-size: 40px; top: 110px; -webkit-text-stroke: 2px #2a2a2a; }
+    #goal { top: calc(6px + env(safe-area-inset-top)); right: 8px; font-size: 18px; padding: 4px 12px; border-width: 3px; }
+    #goal b { font-size: 32px; }
+    #stars { font-size: 14px; }
+    .bubble { font-size: 20px; padding: 8px 14px; border-width: 4px; }
+    .bubble.dog { font-size: 22px; } .bubble.cat { font-size: 28px; } .bubble.knock { font-size: 20px; }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="title"><span>N</span><span>u</span><span>m</span><span>b</span><span>e</span><span>r</span> Buddies</div>
+<div id="hint">👉 Drag a buddy onto another to <b>JOIN</b> &nbsp;•&nbsp; 👆 Tap a buddy to <b>SPLIT</b></div>
+<div id="banner"></div>
+<div id="goal">Make <b id="goalNum">5</b>!<div id="stars"></div></div>
+<div id="ui">
+  <button class="btn" id="addBtn">➕<span class="lbl"> Add a One</span></button>
+  <button class="btn" id="goalBtn">🎯<span class="lbl"> Challenge</span></button>
+  <button class="btn" id="tidyBtn">🧹<span class="lbl"> Tidy Up</span></button>
+  <button class="btn" id="musicBtn" title="Music">🎵</button>
+  <button class="btn" id="soundBtn" title="Sound">🔊</button>
+  <button class="btn" id="resetBtn" title="Start over">↺</button>
+</div>
+<div id="loading">Loading Number Buddies…</div>
+<script>
+  // if the 3D engine can't load (no internet / very old browser), say so instead of a blank screen
+  setTimeout(function () {
+    var l = document.getElementById('loading');
+    if (l) l.textContent = "Hmm, the game couldn't load. Check the internet connection and refresh!";
+  }, 15000);
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+  document.addEventListener('dblclick', function (e) { e.preventDefault(); }, { passive: false });
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+// ======================= SETTINGS =======================
+const KID_NAME = 'NOAH';
+const MAX_VALUE = 20;        // biggest buddy you can build
+const MAX_CUBES = 40;        // total cubes allowed on screen
+const ARENA = 11.5;          // play area radius
+const EGG_CHANCE = 0.25;     // chance of dog / cat surprise
+const EGG_PITY = 5;          // guaranteed after this many misses
+
+// ======================= RENDERER / SCENE =======================
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fdcff);
+scene.fog = new THREE.Fog(0x9fdcff, 45, 95);
+
+const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 250);
+// tall/narrow phone screens need the camera further back to see everyone
+const portraitFactor = () => camera.aspect < 1 ? Math.pow(1 / camera.aspect, 0.75) : 1;
+camera.position.set(0, 8, 16).multiplyScalar(portraitFactor());
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x88aa66, 1.4));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+sun.position.set(7, 15, 9);
+sun.castShadow = true;
+sun.shadow.mapSize.set(IS_TOUCH ? 1024 : 2048, IS_TOUCH ? 1024 : 2048);
+Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16, near: 1, far: 45 });
+sun.shadow.bias = -0.0005;
+scene.add(sun);
+
+// ======================= HELPERS =======================
+const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, ...o });
+const SPH = new THREE.SphereGeometry(1, 24, 16);
+const CONE = new THREE.ConeGeometry(1, 1, 16);
+const CYL = new THREE.CylinderGeometry(1, 1, 1, 8);
+function blob(mat, r, pos, s = [1, 1, 1]) {
+  const m = new THREE.Mesh(SPH, mat);
+  m.scale.set(r * s[0], r * s[1], r * s[2]);
+  m.position.set(pos[0], pos[1], pos[2]);
+  m.castShadow = true;
+  return m;
+}
+const elasticOut = p => p >= 1 ? 1 : p <= 0 ? 0 : Math.pow(2, -10 * p) * Math.sin((p * 10 - 0.75) * (2 * Math.PI / 3)) + 1;
+const rand = (a, b) => a + Math.random() * (b - a);
+const WORDS = ['zero','one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve',
+  'thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen','twenty'];
+const Word = n => { const w = WORDS[n] || String(n); return w[0].toUpperCase() + w.slice(1); };
+
+function camRight() {
+  camera.updateMatrixWorld();
+  const v = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+  v.y = 0; return v.normalize();
+}
+function camForward() {
+  const v = new THREE.Vector3(); camera.getWorldDirection(v);
+  v.y = 0; return v.normalize();
+}
+
+// ======================= WORLD DECORATION =======================
+const ground = new THREE.Mesh(new THREE.CircleGeometry(100, 64), M(0x7ed957, { roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+const mat = new THREE.Mesh(new THREE.CircleGeometry(ARENA + 1.2, 64), M(0x9be86f, { roughness: 1 }));
+mat.rotation.x = -Math.PI / 2; mat.position.y = 0.01; mat.receiveShadow = true; scene.add(mat);
+const ring = new THREE.Mesh(new THREE.RingGeometry(ARENA + 1.2, ARENA + 1.7, 64), M(0xf6e3b4, { roughness: 1 }));
+ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; ring.receiveShadow = true; scene.add(ring);
+
+const trunkMat = M(0x8b5a2b), leafMats = [M(0x2e9e3e), M(0x46b34f), M(0x5cc85a)];
+for (let i = 0; i < 18; i++) {
+  const a = (i / 18) * Math.PI * 2 + rand(-0.1, 0.1), r = rand(17, 26), s = rand(0.9, 1.6);
+  const t = new THREE.Group();
+  const trunk = new THREE.Mesh(CYL, trunkMat); trunk.scale.set(0.25, 1.6, 0.25); trunk.position.y = 0.8; trunk.castShadow = true;
+  t.add(trunk, blob(leafMats[i % 3], 1.2, [0, 2.3, 0]));
+  t.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); t.scale.setScalar(s); scene.add(t);
+}
+const flowerCols = [0xff5c8a, 0xffe14d, 0xffffff, 0xb57bff];
+for (let i = 0; i < 40; i++) {
+  const a = rand(0, Math.PI * 2), r = rand(ARENA + 2.5, 22);
+  scene.add(blob(M(flowerCols[i % 4]), 0.12, [Math.cos(a) * r, 0.12, Math.sin(a) * r]));
+}
+for (let i = 0; i < 6; i++) {
+  const a = (i / 6) * Math.PI * 2 + 0.4, r = 45;
+  const h = blob(M(0x6cc24a, { roughness: 1 }), rand(10, 16), [Math.cos(a) * r, -4, Math.sin(a) * r], [1.6, 0.6, 1.6]);
+  h.castShadow = false; scene.add(h);
+}
+const clouds = [];
+const cloudMat = M(0xffffff, { roughness: 1 });
+for (let i = 0; i < 7; i++) {
+  const c = new THREE.Group();
+  for (let k = 0; k < 4; k++) { const b = blob(cloudMat, rand(1.2, 2), [k * 1.6 - 2.4, rand(-0.3, 0.4), rand(-0.5, 0.5)]); b.castShadow = false; c.add(b); }
+  c.position.set(rand(-40, 40), rand(13, 19), rand(-35, -10));
+  c.userData.speed = rand(0.3, 0.8);
+  scene.add(c); clouds.push(c);
+}
+
+// ======================= BUDDY LOOKS =======================
+const COLORS = { 1: 0xe8302f, 2: 0xff8a1c, 3: 0xffd21f, 4: 0x3cc24a, 5: 0x2fb4f5, 6: 0x8b52dc, 8: 0xff4fa8, 9: 0x9ba5b0 };
+const RAINBOW = [0xe8302f, 0xff8a1c, 0xffd21f, 0x3cc24a, 0x2fb4f5, 0x3f51d8, 0x8b52dc];
+const TEN_RED = 0xe8302f;
+function cubeColor(n, i) {
+  if (n >= 10) {
+    const tensCubes = Math.floor(n / 10) * 10;
+    if (i < tensCubes) return 'ten';
+    return cubeColor(n % 10, i - tensCubes);
+  }
+  if (n === 7) return RAINBOW[i % 7];
+  return COLORS[n];
+}
+function mainColor(n) { if (n >= 10) return TEN_RED; if (n === 7) return 0x8b52dc; return COLORS[n]; }
+const cssColor = n => '#' + new THREE.Color(mainColor(n)).getHexString();
+
+// shapes: 4 = square, 6 = 2x3, 8 = 2x4, 9 = 3x3, others = towers. 11-20 = ten-towers + a friend beside.
+const SHAPE_W = { 4: 2, 6: 2, 8: 2, 9: 3 };
+function layout(n) {
+  const pts = [];
+  if (n <= 10) {
+    const w = SHAPE_W[n] || 1;
+    for (let i = 0; i < n; i++) pts.push([i % w, Math.floor(i / w)]);
+  } else {
+    const tens = Math.floor(n / 10), r = n % 10;
+    for (let t = 0; t < tens; t++) for (let i = 0; i < 10; i++) pts.push([t, i]);
+    const w = SHAPE_W[r] || 1;
+    for (let i = 0; i < r; i++) pts.push([tens + (i % w), Math.floor(i / w)]);
+  }
+  const maxX = Math.max(...pts.map(p => p[0])), maxY = Math.max(...pts.map(p => p[1]));
+  const off = maxX / 2;
+  return { pts: pts.map(([x, y]) => [x - off, y]), width: maxX + 1, height: maxY + 1 };
+}
+
+const cubeGeo = new RoundedBoxGeometry(1, 1, 1, 4, 0.1);
+const panelGeo = new THREE.PlaneGeometry(0.76, 0.76);
+const armGeo = new THREE.CapsuleGeometry(0.1, 0.32, 4, 10);
+const mouthGeo = new THREE.TorusGeometry(0.15, 0.035, 8, 20, Math.PI);
+const WHITE = M(0xffffff, { roughness: 0.3 }), BLACK = M(0x161616, { roughness: 0.3 }), MOUTH = M(0x3a1020);
+const PANEL_SPOTS = [
+  [[0, 0, 0.502], [0, 0, 0]], [[0, 0, -0.502], [0, Math.PI, 0]],
+  [[0.502, 0, 0], [0, Math.PI / 2, 0]], [[-0.502, 0, 0], [0, -Math.PI / 2, 0]],
+  [[0, 0.502, 0], [-Math.PI / 2, 0, 0]], [[0, -0.502, 0], [Math.PI / 2, 0, 0]],
+];
+
+function makeLabel(n) {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+  const g = cv.getContext('2d');
+  g.font = '900 104px "Arial Rounded MT Bold", "Comic Sans MS", Arial, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.lineWidth = 22; g.strokeStyle = '#222'; g.strokeText(String(n), 128, 70);
+  g.lineWidth = 10; g.strokeStyle = '#fff'; g.strokeText(String(n), 128, 70);
+  if (n === 7) {
+    const gr = g.createLinearGradient(80, 20, 176, 120);
+    RAINBOW.forEach((c, i) => gr.addColorStop(i / 6, '#' + new THREE.Color(c).getHexString()));
+    g.fillStyle = gr;
+  } else g.fillStyle = cssColor(n);
+  g.fillText(String(n), 128, 70);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
+  spr.scale.set(1.6, 0.8, 1);
+  return spr;
+}
+
+// ======================= BUDDY CLASS =======================
+const buddies = [];
+class Buddy {
+  constructor(value, x, z, opts = {}) {
+    this.value = value;
+    this.root = new THREE.Group();
+    this.root.position.set(x, 0, z);
+    this.root.userData.buddy = this;
+    this.body = new THREE.Group();
+    this.root.add(this.body);
+    this.target = new THREE.Vector3(x, 0, z);
+    this.phase = Math.random() * 10;
+    this.pop = opts.pop ?? 0;
+    this.hop = null; this.drop = null; this.lift = 0;
+    this.dragging = false; this.highlight = false; this.disposed = false;
+    this.blinkT = rand(1, 4);
+    this.wiggle = 0;
+    this.materials = [];
+    this.build();
+    scene.add(this.root);
+    buddies.push(this);
+  }
+  build() {
+    const L = this.L = layout(this.value);
+    // cubes
+    L.pts.forEach(([x, y], i) => {
+      const c = cubeColor(this.value, i);
+      let mesh;
+      if (c === 'ten') {
+        const m = M(TEN_RED), pm = M(0xffffff);
+        this.materials.push(m, pm);
+        mesh = new THREE.Mesh(cubeGeo, m);
+        for (const [p, r] of PANEL_SPOTS) {
+          const panel = new THREE.Mesh(panelGeo, pm);
+          panel.position.set(...p); panel.rotation.set(...r);
+          panel.userData.index = i;
+          mesh.add(panel);
+        }
+      } else {
+        const m = M(c); this.materials.push(m);
+        mesh = new THREE.Mesh(cubeGeo, m);
+      }
+      mesh.position.set(x, y + 0.5, 0);
+      mesh.castShadow = true; mesh.receiveShadow = true;
+      mesh.userData.index = i;
+      this.body.add(mesh);
+    });
+    // face on top row
+    const topY = L.height - 1;
+    const topRow = L.pts.filter(p => p[1] === topY);
+    this.faceX = topRow.reduce((s, p) => s + p[0], 0) / topRow.length;
+    const face = this.face = new THREE.Group();
+    face.position.set(this.faceX, topY + 0.55, 0.5);
+    face.scale.setScalar(Math.min(1.5, 1 + (topRow.length - 1) * 0.3));
+    this.eyes = [];
+    for (const s of [-1, 1]) {
+      const eye = new THREE.Group(); eye.position.set(s * 0.2, 0.08, 0);
+      eye.add(blob(WHITE, 0.15, [0, 0, 0.02], [1, 1.15, 0.45]));
+      eye.add(blob(BLACK, 0.075, [s * -0.01, -0.01, 0.08], [1, 1.1, 0.5]));
+      eye.add(blob(WHITE, 0.025, [0.025, 0.035, 0.11]));
+      face.add(eye); this.eyes.push(eye);
+    }
+    this.mouth = new THREE.Mesh(mouthGeo, MOUTH);
+    this.mouth.position.set(0, -0.17, 0.02); this.mouth.rotation.z = Math.PI;
+    face.add(this.mouth);
+    this.body.add(face);
+    // arms
+    const ay = Math.max(0, topY - 1);
+    const row = L.pts.filter(p => p[1] === ay);
+    const minX = Math.min(...row.map(p => p[0])), maxX = Math.max(...row.map(p => p[0]));
+    const idxL = L.pts.findIndex(p => p[1] === ay && p[0] === minX);
+    const idxR = L.pts.findIndex(p => p[1] === ay && p[0] === maxX);
+    const armColor = i => { const c = cubeColor(this.value, i); return new THREE.Color(c === 'ten' ? TEN_RED : c).multiplyScalar(0.85); };
+    this.arms = [];
+    for (const [s, x, idx] of [[-1, minX - 0.5, idxL], [1, maxX + 0.5, idxR]]) {
+      const pivot = new THREE.Group(); pivot.position.set(x, ay + 0.62, 0);
+      const am = M(armColor(idx)); this.materials.push(am);
+      const arm = new THREE.Mesh(armGeo, am); arm.position.y = -0.24; arm.castShadow = true;
+      pivot.add(arm); pivot.userData.side = s;
+      this.body.add(pivot); this.arms.push(pivot);
+    }
+    // number label
+    this.label = makeLabel(this.value);
+    this.label.position.set(this.faceX, L.height + 0.6, 0);
+    this.body.add(this.label);
+  }
+  get radius() { return this.L.width / 2 + 0.35; }
+  update(dt, t) {
+    const k = 1 - Math.exp(-dt * (this.dragging ? 25 : 8));
+    this.root.position.x += (this.target.x - this.root.position.x) * k;
+    this.root.position.z += (this.target.z - this.root.position.z) * k;
+
+    let y = 0;
+    if (this.hop) {
+      this.hop.t += dt;
+      const p = Math.min(1, this.hop.t / this.hop.dur);
+      y = Math.sin(Math.PI * p) * this.hop.h;
+      if (p >= 1) this.hop = null;
+    }
+    if (this.drop) {
+      this.drop.v -= 32 * dt; this.drop.y += this.drop.v * dt;
+      if (this.drop.y <= 0) {
+        this.drop.y = 0;
+        if (Math.abs(this.drop.v) > 4) { this.drop.v = -this.drop.v * 0.35; sfx.land(); this.wiggle = 1; }
+        else this.drop = null;
+      }
+      y += this.drop ? this.drop.y : 0;
+    }
+    this.lift += ((this.dragging ? 0.9 : 0) - this.lift) * (1 - Math.exp(-dt * 12));
+    this.root.position.y = y + this.lift;
+
+    if (this.pop < 1) this.pop = Math.min(1, this.pop + dt * 1.4);
+    const ps = Math.max(0.001, elasticOut(this.pop));
+    this.wiggle = Math.max(0, this.wiggle - dt * 2.5);
+    const bob = Math.sin(t * 3 + this.phase) * 0.035 + Math.sin(t * 25) * 0.08 * this.wiggle;
+    const sy = 1 + bob + (this.dragging ? Math.sin(t * 14) * 0.04 : 0), sxz = 1 - bob * 0.5;
+    this.body.scale.set(sxz * ps, sy * ps, sxz * ps);
+
+    // always turn to look at the camera
+    const yaw = Math.atan2(camera.position.x - this.root.position.x, camera.position.z - this.root.position.z);
+    let d = yaw - this.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
+    this.root.rotation.y += d * (1 - Math.exp(-dt * 5));
+
+    // blink
+    this.blinkT -= dt;
+    let eyeS = 1;
+    if (this.blinkT < 0) { eyeS = 0.1; if (this.blinkT < -0.13) this.blinkT = rand(2, 5); }
+    this.eyes.forEach(e => e.scale.y = eyeS);
+    // happy open mouth when held
+    this.mouth.scale.y = this.dragging || this.highlight ? 1.8 : 1;
+
+    // arms
+    const excite = this.dragging ? 2.5 : this.highlight ? 2 : 1;
+    for (const a of this.arms) {
+      const s = a.userData.side;
+      a.rotation.z = s * (0.45 + (this.dragging ? 1.6 : 0)) + s * Math.sin(t * 4 * excite + this.phase) * 0.2 * excite;
+    }
+
+    const em = this.highlight ? 0.22 + 0.15 * Math.sin(t * 12) : 0;
+    for (const m of this.materials) m.emissive.setRGB(em, em, em * 0.7);
+  }
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    scene.remove(this.root);
+    this.materials.forEach(m => m.dispose());
+    this.label.material.map.dispose(); this.label.material.dispose();
+    const i = buddies.indexOf(this); if (i >= 0) buddies.splice(i, 1);
+  }
+}
+const totalCubes = () => buddies.reduce((s, b) => s + b.value, 0);
+
+// ======================= AUDIO =======================
+let actx = null, master = null;
+let soundOn = localStorage.getItem('nb_sound') !== 'off';
+let musicOn = localStorage.getItem('nb_music') !== 'off';
+const custom = {};   // optional recordings dropped into ./sounds/ (see sounds/README.md)
+function ensureAudio() {
+  try {
+    if (!actx) {
+      actx = new (window.AudioContext || window.webkitAudioContext)();
+      master = actx.createGain(); master.gain.value = soundOn ? 1 : 0;
+      master.connect(actx.destination);
+      loadCustomSounds();
+    }
+    if (actx.state === 'suspended') actx.resume();
+    music.start();
+  } catch (e) {}
+}
+function loadCustomSounds() {
+  if (location.protocol === 'file:') return;   // browsers block this when opened as a plain file
+  for (const name of ['delivery', 'meowah', 'music']) {
+    fetch(`sounds/${name}.mp3`)
+      .then(r => r.ok ? r.arrayBuffer() : Promise.reject())
+      .then(b => new Promise((res, rej) => actx.decodeAudioData(b, res, rej)))
+      .then(buf => { custom[name] = buf; if (name === 'music') music.restart(); })
+      .catch(() => {});
+  }
+}
+function playBuffer(buf, { dest = master, vol = 1, loop = false } = {}) {
+  const s = actx.createBufferSource(); s.buffer = buf; s.loop = loop;
+  const g = actx.createGain(); g.gain.value = vol;
+  s.connect(g).connect(dest); s.start();
+  return s;
+}
+function envOsc(type, f, t, dur, vol, dest, attack = 0.005) {
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(dest); o.start(t); o.stop(t + dur + 0.05);
+  return o;
+}
+let noiseBuf = null;
+function noise({ t, dur = 0.05, vol = 0.2, type = 'highpass', freq = 6000, q = 1, dest = master }) {
+  if (!actx) return;
+  if (!noiseBuf) {
+    noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.5, actx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const s = actx.createBufferSource(); s.buffer = noiseBuf;
+  const f = actx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+  const g = actx.createGain();
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(g).connect(dest);
+  s.start(t, Math.random() * 0.4); s.stop(t + dur + 0.02);
+}
+function tone({ f0, f1 = f0, dur = 0.2, type = 'sine', vol = 0.18, delay = 0 }) {
+  if (!actx || !soundOn) return;
+  const t = actx.currentTime + delay;
+  const o = envOsc(type, f0, t, dur, vol, master, 0.012);
+  if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+}
+const sfx = {
+  knock: () => {
+    if (!actx) return;
+    const t = actx.currentTime;
+    const o = envOsc('sine', 170, t, 0.13, 0.7, master, 0.002);
+    o.frequency.exponentialRampToValueAtTime(65, t + 0.1);
+    noise({ t, dur: 0.07, vol: 0.6, type: 'bandpass', freq: 650, q: 0.9 });
+  },
+  pick: () => tone({ f0: 420, f1: 760, dur: 0.12, type: 'triangle', vol: 0.12 }),
+  land: () => tone({ f0: 220, f1: 110, dur: 0.12, type: 'sine', vol: 0.2 }),
+  merge: () => { [523, 659, 784, 1046].forEach((f, i) => tone({ f0: f, dur: 0.22, type: 'triangle', vol: 0.14, delay: i * 0.07 })); },
+  split: () => { tone({ f0: 600, f1: 160, dur: 0.35, type: 'sine', vol: 0.22 }); tone({ f0: 900, f1: 300, dur: 0.25, type: 'triangle', vol: 0.08, delay: 0.05 }); },
+  nope: () => { tone({ f0: 220, f1: 180, dur: 0.18, type: 'square', vol: 0.06 }); tone({ f0: 180, f1: 140, dur: 0.22, type: 'square', vol: 0.06, delay: 0.2 }); },
+  bark: () => { [0, 0.22].forEach(d => { tone({ f0: 700, f1: 260, dur: 0.13, type: 'sawtooth', vol: 0.1, delay: d }); tone({ f0: 350, f1: 150, dur: 0.13, type: 'square', vol: 0.06, delay: d }); }); },
+  pop: () => tone({ f0: 300, f1: 1200, dur: 0.15, type: 'sine', vol: 0.2 }),
+  tada: () => { [523, 659, 784, 1046, 784, 1046].forEach((f, i) => tone({ f0: f, dur: 0.3, type: 'triangle', vol: 0.15, delay: i * 0.11 })); },
+};
+
+// speech (prefers a British voice, of course)
+let voice = null, eggSpeaking = false;
+function pickVoice() {
+  if (!('speechSynthesis' in window)) return;
+  const vs = speechSynthesis.getVoices();
+  voice = vs.find(v => /en-GB/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || null;
+}
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function say(text, { pitch = 1.25, rate = 1, egg = false } = {}) {
+  if (!soundOn || !('speechSynthesis' in window)) return;
+  if (!egg && !eggSpeaking) speechSynthesis.cancel();   // don't pile up number words
+  const u = new SpeechSynthesisUtterance(text);
+  if (voice) u.voice = voice;
+  u.pitch = pitch; u.rate = rate;
+  if (egg) { eggSpeaking = true; u.onend = u.onerror = () => eggSpeaking = false; }
+  speechSynthesis.speak(u);
+}
+// iPhones/iPads only allow speech after a real tap, so "warm it up" silently on the first tap
+let speechUnlocked = false;
+function unlockSpeech() {
+  if (speechUnlocked || !('speechSynthesis' in window)) return;
+  speechUnlocked = true;
+  const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u);
+}
+
+// ======================= BACKGROUND MUSIC =======================
+// A little original marimba + whistle tune, generated live (no files needed).
+const MUSIC_VOL = 0.5;
+const BPM = 112, E8 = 60 / BPM / 2;           // length of an eighth note
+const midiF = m => 440 * Math.pow(2, (m - 69) / 12);
+const PROG = [ // [bass root, chord tones]   C  Am  F  G  C  Am  Dm  G
+  [48, [60, 64, 67]], [45, [60, 64, 69]], [41, [60, 65, 69]], [43, [59, 62, 67]],
+  [48, [60, 64, 67]], [45, [60, 64, 69]], [38, [62, 65, 69]], [43, [59, 62, 67]],
+];
+const ARP = [0, 1, 2, 3, 2, 1, 2, 1];
+const MELODY = [ // per bar: [beat, note, length in beats]
+  [[0, 76, 1], [1, 79, 1], [2, 81, .5], [2.5, 79, .5], [3, 76, 1]],
+  [[0, 72, 1], [1, 76, 1], [2, 74, 2]],
+  [[0, 77, 1], [1, 76, .5], [1.5, 74, .5], [2, 72, 1], [3, 74, 1]],
+  [[0, 71, 1], [1, 74, 1], [2, 79, 2]],
+  [[0, 76, 1], [1, 79, 1], [2, 81, .5], [2.5, 79, .5], [3, 76, 1]],
+  [[0, 84, 1], [1, 81, 1], [2, 79, 1], [3, 76, 1]],
+  [[0, 77, 1], [1, 74, 1], [2, 72, .5], [2.5, 74, .5], [3, 77, 1]],
+  [[0, 79, 1.5], [1.5, 74, .5], [2, 71, 1], [3, 67, 1]],
+];
+function marimbaAt(f, t, vol, dest) {
+  envOsc('sine', f, t, 0.35, vol, dest);
+  envOsc('sine', f * 4, t, 0.07, vol * 0.25, dest);
+}
+function whistleAt(f, t, dur, dest) {
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = 'triangle'; o.frequency.setValueAtTime(f, t);
+  const lfo = actx.createOscillator(), lg = actx.createGain();
+  lfo.frequency.value = 5.5; lg.gain.value = f * 0.007;
+  lfo.connect(lg).connect(o.frequency);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.06, t + 0.04);
+  g.gain.setValueAtTime(0.06, t + dur * 0.75);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.12);
+  o.connect(g).connect(dest);
+  o.start(t); o.stop(t + dur + 0.2); lfo.start(t); lfo.stop(t + dur + 0.2);
+}
+function kickAt(t, dest) {
+  const o = envOsc('sine', 130, t, 0.18, 0.3, dest, 0.003);
+  o.frequency.exponentialRampToValueAtTime(45, t + 0.14);
+}
+const music = {
+  gain: null, timer: null, src: null, step: 0, next: 0,
+  start() {
+    if (!actx || !musicOn || this.timer || this.src) return;
+    if (!this.gain) { this.gain = actx.createGain(); this.gain.gain.value = 0; this.gain.connect(master); }
+    const g = this.gain.gain, now = actx.currentTime;
+    g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.setTargetAtTime(MUSIC_VOL, now, 0.8);
+    if (custom.music) { this.src = playBuffer(custom.music, { dest: this.gain, loop: true, vol: 0.7 }); return; }
+    this.step = 0; this.next = now + 0.15;
+    this.timer = setInterval(() => this.schedule(), 30);
+  },
+  stop() {
+    if (!actx || !this.gain) return;
+    const g = this.gain.gain, now = actx.currentTime;
+    g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.setTargetAtTime(0, now, 0.2);
+    clearInterval(this.timer); this.timer = null;
+    if (this.src) { try { this.src.stop(now + 1); } catch (e) {} this.src = null; }
+  },
+  restart() { if (this.timer || this.src) { this.stop(); setTimeout(() => this.start(), 700); } },
+  duck(sec) {   // turn the music down while the dog / cat are talking
+    if (!actx || !this.gain || !musicOn) return;
+    const g = this.gain.gain, now = actx.currentTime;
+    g.cancelScheduledValues(now); g.setValueAtTime(g.value, now);
+    g.setTargetAtTime(MUSIC_VOL * 0.18, now, 0.05);
+    g.setTargetAtTime(MUSIC_VOL, now + sec, 0.5);
+  },
+  schedule() {
+    const now = actx.currentTime;
+    if (this.next < now - 0.1) this.next = now + 0.05;   // tab was asleep: don't play a backlog
+    while (this.next < now + 0.2) { this.play(this.step, this.next); this.step++; this.next += E8; }
+  },
+  play(step, t) {
+    const g = this.gain, s8 = step % 8, bar = Math.floor(step / 8) % 8, loop = Math.floor(step / 64);
+    const [root, tones] = PROG[bar];
+    if (!(loop === 0 && bar < 2)) {   // drums come in after a 2-bar intro
+      if (s8 === 0 || s8 === 4) kickAt(t, g);
+      if (s8 === 2 || s8 === 6) noise({ t, dur: 0.07, vol: 0.1, type: 'bandpass', freq: 1800, q: 1.2, dest: g });
+      noise({ t, dur: 0.03, vol: s8 % 2 ? 0.045 : 0.02, type: 'highpass', freq: 7000, dest: g });
+    }
+    if (s8 === 0 || s8 === 3 || s8 === 4 || s8 === 6) {
+      const n = s8 === 4 ? root + 7 : s8 === 6 ? root + 12 : root;
+      envOsc('triangle', midiF(n), t, 0.3, 0.2, g);
+    }
+    const tl = [...tones, tones[0] + 12];
+    marimbaAt(midiF(tl[ARP[s8]]), t, 0.08, g);
+    if (loop % 2 === 1) for (const [b, m, d] of MELODY[bar]) if (b * 2 === s8) whistleAt(midiF(m), t, d * 2 * E8, g);
+  },
+};
+
+// ======================= UI HELPERS =======================
+const bannerEl = document.getElementById('banner');
+function showBanner(html) {
+  bannerEl.innerHTML = html;
+  bannerEl.classList.remove('show'); void bannerEl.offsetWidth; bannerEl.classList.add('show');
+}
+const num = n => `<span style="color:${cssColor(n)}">${n}</span>`;
+
+function makeBubble(text, cls) {
+  const d = document.createElement('div');
+  d.className = 'bubble ' + cls; d.textContent = text;
+  document.body.appendChild(d); return d;
+}
+const _v = new THREE.Vector3();
+function placeBubble(d, worldPos) {
+  _v.copy(worldPos).project(camera);
+  const hw = d.offsetWidth / 2 + 8;
+  let x = (_v.x * 0.5 + 0.5) * innerWidth, y = (-_v.y * 0.5 + 0.5) * innerHeight;
+  x = Math.min(innerWidth - hw, Math.max(hw, x));
+  y = Math.max(d.offsetHeight + 10, y);
+  d.style.left = x + 'px'; d.style.top = y + 'px';
+}
+
+// ======================= EFFECTS =======================
+const effects = [];
+const confGeo = new THREE.PlaneGeometry(0.16, 0.26);
+const CONF_COLS = [0xe8302f, 0xff8a1c, 0xffd21f, 0x3cc24a, 0x2fb4f5, 0x8b52dc, 0xff4fa8, 0xffffff];
+function confetti(pos, y, count = 40, power = 1) {
+  for (let i = 0; i < count; i++) {
+    const m = new THREE.Mesh(confGeo, new THREE.MeshBasicMaterial({ color: CONF_COLS[i % CONF_COLS.length], side: THREE.DoubleSide, transparent: true }));
+    m.position.set(pos.x, y, pos.z);
+    const a = rand(0, Math.PI * 2), sp = rand(2, 6) * power;
+    const vel = new THREE.Vector3(Math.cos(a) * sp, rand(5, 10) * power, Math.sin(a) * sp);
+    const spin = new THREE.Vector3(rand(-10, 10), rand(-10, 10), rand(-10, 10));
+    let life = 0; const maxLife = rand(1.2, 1.9);
+    scene.add(m);
+    effects.push({ update(dt) {
+      life += dt; vel.y -= 18 * dt; vel.multiplyScalar(1 - dt * 1.2);
+      m.position.addScaledVector(vel, dt);
+      m.rotation.x += spin.x * dt; m.rotation.y += spin.y * dt; m.rotation.z += spin.z * dt;
+      if (m.position.y < 0.03) { m.position.y = 0.03; vel.set(0, 0, 0); spin.set(0, 0, 0); }
+      m.material.opacity = Math.min(1, (maxLife - life) * 3);
+      if (life > maxLife) { scene.remove(m); m.material.dispose(); return false; }
+      return true;
+    } });
+  }
+}
+
+// ---------- DELIVERY DOG ----------
+const DOG = { fur: M(0xd08a3c), light: M(0xf6e0bd), dark: M(0x6b3d1a), pink: M(0xff6f91), cap: M(0x2f6fe0), box: M(0xc79a5f), tape: M(0xeedca8) };
+const capDomeGeo = new THREE.SphereGeometry(0.58, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2);
+const capBrimGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.05, 24);
+const boxGeo = new THREE.BoxGeometry(0.75, 0.45, 0.45), tapeGeo = new THREE.BoxGeometry(0.77, 0.1, 0.47);
+function makeDog() {
+  const g = new THREE.Group();
+  const head = new THREE.Group(); g.add(head);
+  head.add(blob(DOG.fur, 0.55, [0, 0, 0], [1, 0.92, 0.95]));
+  head.add(blob(DOG.light, 0.3, [0, -0.16, 0.42], [1.05, 0.72, 1]));
+  head.add(blob(BLACK, 0.1, [0, -0.06, 0.72], [1.3, 1, 1]));
+  for (const s of [-1, 1]) {
+    head.add(blob(WHITE, 0.12, [s * 0.21, 0.05, 0.44], [1, 1.1, 0.6]));
+    head.add(blob(BLACK, 0.065, [s * 0.2, 0.05, 0.52]));
+    head.add(blob(WHITE, 0.022, [s * 0.2 + 0.02, 0.08, 0.575]));
+    const ear = blob(DOG.dark, 0.27, [s * 0.52, -0.05, 0], [0.42, 1.15, 0.45]);
+    ear.rotation.z = s * 0.35; head.add(ear);
+  }
+  const tongue = blob(DOG.pink, 0.11, [0, -0.38, 0.55], [1, 0.45, 1.1]);
+  tongue.rotation.x = 0.5; head.add(tongue);
+  const dome = new THREE.Mesh(capDomeGeo, DOG.cap); dome.position.y = 0.2; dome.scale.y = 0.72; head.add(dome);
+  const brim = new THREE.Mesh(capBrimGeo, DOG.cap); brim.position.set(0, 0.22, 0.5); brim.scale.z = 0.8; brim.rotation.x = 0.12; head.add(brim);
+  const box = new THREE.Mesh(boxGeo, DOG.box); box.position.set(0, -0.62, 0.48); box.castShadow = true;
+  const tape = new THREE.Mesh(tapeGeo, DOG.tape); tape.position.copy(box.position);
+  g.add(box, tape);
+  return { group: g, head, tongue };
+}
+function dogDelivery(b) {
+  if (!b || b.disposed) return;
+  const { group: dog, head, tongue } = makeDog();
+  dog.position.set(b.faceX, b.L.height + 0.62, 0.05);
+  b.body.add(dog);
+  dog.scale.setScalar(0.001);
+  // knock-knock-knock first... then the delivery dog pops out!
+  const bubble = makeBubble('', 'knock'); bubble.style.display = 'none';
+  const name = KID_NAME[0] + KID_NAME.slice(1).toLowerCase();
+  const KNOCKS = [0.15, 0.42, 0.69], SHOUT = 1.2, dur = SHOUT + 3.4;
+  let knocks = 0, shouted = false, barked = false, t = 0;
+  const wp = new THREE.Vector3();
+  music.duck(dur);
+  const repop = () => { bubble.style.animation = 'none'; void bubble.offsetWidth; bubble.style.animation = ''; };
+  effects.push({ update(dt) {
+    t += dt;
+    if (b.disposed) { bubble.remove(); return false; }
+    while (knocks < 3 && t >= KNOCKS[knocks]) {
+      knocks++; sfx.knock(); b.wiggle = 0.8;
+      bubble.style.display = 'block';
+      bubble.textContent = '✊ ' + 'KNOCK! '.repeat(knocks).trim();
+      repop();
+    }
+    if (!shouted && t >= SHOUT) {
+      shouted = true; sfx.pop();
+      b.face.visible = false; b.label.visible = false;
+      bubble.className = 'bubble dog'; bubble.textContent = `DELIVERY! FOR ${KID_NAME}!!!`; repop();
+      if (custom.delivery) playBuffer(custom.delivery);
+      else say(`Delivery! For ${name}!`, { pitch: 1.4, rate: 1.05, egg: true });
+    }
+    if (!barked && t >= SHOUT + 2.3) { barked = true; sfx.bark(); }
+    const st = t - SHOUT;
+    const sIn = st > 0 ? elasticOut(Math.min(1, st / 0.6)) : 0, sOut = t > dur - 0.25 ? Math.max(0, (dur - t) / 0.25) : 1;
+    dog.scale.setScalar(Math.max(0.001, sIn * sOut * 1.35));
+    head.rotation.z = Math.sin(t * 9) * 0.18;
+    head.rotation.x = Math.sin(t * 6) * 0.08;
+    tongue.scale.y = 0.05 + Math.abs(Math.sin(t * 12)) * 0.04;
+    if (shouted) { dog.getWorldPosition(wp); wp.y += 0.9 * b.body.scale.y; }
+    else { wp.set(b.faceX, b.L.height + 1.0, 0); b.body.localToWorld(wp); }
+    placeBubble(bubble, wp);
+    if (t >= dur) { b.body.remove(dog); b.face.visible = true; b.label.visible = true; bubble.remove(); return false; }
+    return true;
+  } });
+}
+
+// ---------- MEOWAH CAT ----------
+const CAT = { fur: M(0xf4a340), stripe: M(0xc9661f), pink: M(0xff8fb1), green: M(0x6fdc4a, { roughness: 0.3 }), whisk: M(0x333333) };
+const tailGeo = new THREE.TorusGeometry(0.28, 0.07, 8, 20, Math.PI * 1.3);
+function makeCat() {
+  const g = new THREE.Group();
+  const head = new THREE.Group(); g.add(head);
+  head.add(blob(CAT.fur, 0.45, [0, 0, 0], [1.12, 0.95, 0.95]));
+  for (const k of [-1, 0, 1]) head.add(blob(CAT.stripe, 0.05, [k * 0.11, 0.3, 0.3], [0.5, 1.6, 0.4]));
+  for (const s of [-1, 1]) {
+    const ear = new THREE.Mesh(CONE, CAT.fur); ear.scale.set(0.17, 0.32, 0.12);
+    ear.position.set(s * 0.28, 0.43, 0); ear.rotation.z = -s * 0.35; ear.castShadow = true; head.add(ear);
+    const inner = new THREE.Mesh(CONE, CAT.pink); inner.scale.set(0.1, 0.2, 0.06);
+    inner.position.set(s * 0.275, 0.41, 0.07); inner.rotation.z = -s * 0.35; head.add(inner);
+    head.add(blob(CAT.green, 0.1, [s * 0.17, 0.08, 0.36], [1, 1.2, 0.5]));
+    head.add(blob(BLACK, 0.045, [s * 0.17, 0.08, 0.41], [0.5, 1.7, 0.5]));
+    head.add(blob(WHITE, 0.02, [s * 0.17 + 0.03, 0.12, 0.43]));
+    head.add(blob(WHITE, 0.13, [s * 0.08, -0.13, 0.35], [1, 0.8, 0.8]));
+    for (const k of [-1, 0, 1]) {
+      const w = new THREE.Mesh(CYL, CAT.whisk); w.scale.set(0.008, 0.42, 0.008);
+      w.position.set(s * 0.34, -0.1 + k * 0.045, 0.36); w.rotation.z = Math.PI / 2 + k * 0.15 * s; head.add(w);
+    }
+    g.add(blob(WHITE, 0.11, [s * 0.2, -0.4, 0.34], [1, 0.8, 1]));
+  }
+  head.add(blob(CAT.pink, 0.045, [0, -0.05, 0.45], [1.3, 1, 1]));
+  const mouth = blob(MOUTH, 0.08, [0, -0.22, 0.39], [1, 0.2, 0.5]); head.add(mouth);
+  g.add(blob(CAT.fur, 0.38, [0, -0.65, -0.05], [1, 1.1, 0.9]));
+  g.add(blob(WHITE, 0.25, [0, -0.62, 0.2], [1, 1.2, 0.6]));
+  const tail = new THREE.Mesh(tailGeo, CAT.fur); tail.position.set(0.42, -0.55, -0.25); tail.rotation.set(0, 0.4, -0.6); g.add(tail);
+  return { group: g, head, mouth, tail };
+}
+function catMeowah(pos) {
+  const { group: cat, head, mouth, tail } = makeCat();
+  cat.position.set(pos.x, -2, pos.z);
+  cat.scale.setScalar(1.3);
+  scene.add(cat);
+  let bubble = null;
+  sfx.pop();
+  let t = 0; const dur = 3.2; const wp = new THREE.Vector3();
+  effects.push({ update(dt) {
+    t += dt;
+    const up = elasticOut(Math.min(1, t / 0.7)), down = t > dur - 0.4 ? Math.max(0, (dur - t) / 0.4) : 1;
+    cat.position.y = -2 + 3.2 * up * down;
+    cat.rotation.y = Math.atan2(camera.position.x - cat.position.x, camera.position.z - cat.position.z);
+    head.rotation.z = Math.sin(t * 5) * 0.15;
+    tail.rotation.z = -0.6 + Math.sin(t * 6) * 0.3;
+    const talking = t > 0.35 && t < 1.3;
+    mouth.scale.y = talking ? 0.04 + Math.abs(Math.sin(t * 9)) * 0.08 : 0.016;
+    if (t > 0.35 && !bubble) {
+      bubble = makeBubble('MEOWAH!', 'cat');
+      music.duck(2.5);
+      if (custom.meowah) playBuffer(custom.meowah);
+      else say('Meeow-ahh!', { pitch: 1.9, rate: 0.95, egg: true });
+    }
+    if (bubble) { head.getWorldPosition(wp); wp.y += 0.75; placeBubble(bubble, wp); }
+    if (t >= dur) { scene.remove(cat); bubble && bubble.remove(); return false; }
+    return true;
+  } });
+}
+
+// "every so often" dice
+const eggs = { merge: { since: 2 }, split: { since: 2 } };
+function rollEgg(e) {
+  e.since++;
+  if (e.since >= EGG_PITY || Math.random() < EGG_CHANCE) { e.since = 0; return true; }
+  return false;
+}
+
+// ======================= JOIN / SPLIT =======================
+function merge(a, b) {
+  const v = a.value + b.value;
+  const pos = b.target.clone();
+  const yaw = b.root.rotation.y;
+  const av = a.value, bv = b.value;
+  a.dispose(); b.dispose();
+  const nb = new Buddy(v, pos.x, pos.z, { pop: 0.05 });
+  nb.root.rotation.y = yaw;
+  confetti(pos, nb.L.height * 0.6, 36);
+  sfx.merge();
+  showBanner(`${num(av)} + ${num(bv)} = ${num(v)}`);
+  say(Word(v) + '!');
+  if (rollEgg(eggs.merge)) setTimeout(() => dogDelivery(nb), 500);
+  checkChallenge();
+  interacted();
+}
+
+function split(b, index) {
+  const n = b.value;
+  if (n <= 1) { b.hop = { t: 0, dur: 0.45, h: 0.8 }; b.wiggle = 1; sfx.pick(); say('One!'); return; }
+  let A = index, B = n - index;
+  if (A <= 0 || A >= n) { A = Math.floor(n / 2); B = n - A; }
+  const pos = b.target.clone(), yaw = b.root.rotation.y;
+  const right = camRight();
+  b.dispose();
+  const la = layout(A), lb = layout(B), gap = 0.85;
+  const ba = new Buddy(A, pos.x, pos.z, { pop: 0.45 });
+  const bb = new Buddy(B, pos.x, pos.z, { pop: 0.45 });
+  ba.target.copy(pos).addScaledVector(right, -(la.width / 2 + gap));
+  bb.target.copy(pos).addScaledVector(right, lb.width / 2 + gap);
+  for (const x of [ba, bb]) { x.root.rotation.y = yaw; x.hop = { t: 0, dur: 0.55, h: 1.1 }; clampTarget(x.target); }
+  sfx.split();
+  showBanner(`${num(n)} = ${num(A)} + ${num(B)}`);
+  say(`${Word(A)} and ${Word(B)}!`);
+  if (rollEgg(eggs.split)) catMeowah(pos);
+  checkChallenge();
+  interacted();
+}
+
+function clampTarget(v) {
+  const l = Math.hypot(v.x, v.z);
+  if (l > ARENA) { v.x *= ARENA / l; v.z *= ARENA / l; }
+}
+
+function separate(dt) {
+  for (let i = 0; i < buddies.length; i++) for (let j = i + 1; j < buddies.length; j++) {
+    const a = buddies[i], b = buddies[j];
+    if (a.dragging || b.dragging) continue;
+    let dx = b.target.x - a.target.x, dz = b.target.z - a.target.z;
+    let d = Math.hypot(dx, dz);
+    if (d < 0.001) { const r = rand(0, 6.28); dx = Math.cos(r); dz = Math.sin(r); d = 0.001; }
+    const min = a.radius + b.radius;
+    if (d < min) {
+      const push = (min - d) * 0.5 * Math.min(1, dt * 6), nx = dx / d, nz = dz / d;
+      a.target.x -= nx * push; a.target.z -= nz * push;
+      b.target.x += nx * push; b.target.z += nz * push;
+    }
+  }
+  buddies.forEach(b => clampTarget(b.target));
+}
+
+function freeSpot() {
+  // pick a spot that's on-screen: spread along the camera's left-right axis
+  const right = camRight(), fwd = camForward(), wide = camera.aspect < 0.9 ? 3.2 : 6.5;
+  for (let k = 0; k < 50; k++) {
+    const sx = rand(-wide, wide) * (1 + k * 0.01), sz = rand(-3.5, 2.5);
+    const x = right.x * sx + fwd.x * sz, z = right.z * sx + fwd.z * sz;
+    if (buddies.every(b => Math.hypot(b.target.x - x, b.target.z - z) > b.radius + 1.2)) return [x, z];
+  }
+  return [rand(-4, 4), rand(-4, 4)];
+}
+function spawnOne(silent) {
+  if (totalCubes() >= MAX_CUBES) { showBanner('So many buddies!'); sfx.nope(); return null; }
+  const [x, z] = freeSpot();
+  const b = new Buddy(1, x, z, { pop: 1 });
+  b.drop = { y: 9, v: 0 };
+  if (!silent) say('One!');
+  return b;
+}
+
+function tidy() {
+  const right = camRight(), fwd = camForward();
+  const sorted = [...buddies].sort((a, b) => a.value - b.value);
+  const rows = [[]]; let w = 0;
+  for (const b of sorted) {
+    const bw = b.L.width + 1.1;
+    if (w + bw > (camera.aspect < 0.9 ? 8 : 18) && rows[rows.length - 1].length) { rows.push([]); w = 0; }
+    rows[rows.length - 1].push(b); w += bw;
+  }
+  rows.forEach((row, r) => {
+    const total = row.reduce((s, b) => s + b.L.width + 1.1, 0);
+    let x = -total / 2;
+    const depth = (r - (rows.length - 1) / 2) * 2.8;
+    for (const b of row) {
+      const cx = x + (b.L.width + 1.1) / 2;
+      b.target.set(0, 0, 0).addScaledVector(right, cx).addScaledVector(fwd, depth);
+      b.hop = { t: 0, dur: 0.5, h: 0.7 };
+      x += b.L.width + 1.1;
+    }
+  });
+  sfx.merge();
+}
+
+// ======================= CHALLENGE MODE =======================
+let goal = null, stars = 0, goalWaiting = false;
+const goalEl = document.getElementById('goal'), goalNum = document.getElementById('goalNum'), starsEl = document.getElementById('stars');
+function newGoal() {
+  goalWaiting = false;
+  const have = new Set(buddies.map(b => b.value));
+  const choices = [];
+  // challenges start small and grow all the way to 20 as stars are earned
+  const maxGoal = Math.min(MAX_VALUE, 6 + stars * 2);
+  for (let n = 2; n <= maxGoal; n++) if (!have.has(n)) choices.push(n);
+  goal = choices.length ? choices[Math.floor(Math.random() * choices.length)] : Math.floor(rand(2, 11));
+  while (totalCubes() < goal) { if (!spawnOne(true)) break; }
+  goalNum.textContent = goal; goalNum.style.color = cssColor(goal);
+  starsEl.textContent = stars ? '⭐'.repeat(Math.min(stars, 10)) + (stars > 10 ? ` x${stars}` : '') : '';
+  goalEl.style.display = 'block';
+  say(`Can you make ${WORDS[goal]}?`);
+}
+function checkChallenge() {
+  if (!goal || goalWaiting) return;
+  const winner = buddies.find(b => b.value === goal);
+  if (!winner) return;
+  goalWaiting = true; stars++;
+  setTimeout(() => {
+    if (!goal) return;
+    showBanner(`🎉 You made ${num(goal)}! 🎉`);
+    confetti(winner.target, 3, 90, 1.4);
+    sfx.tada();
+    say(`Hooray! You made ${WORDS[goal]}!`);
+    starsEl.textContent = '⭐'.repeat(Math.min(stars, 10)) + (stars > 10 ? ` x${stars}` : '');
+  }, 900);
+  setTimeout(() => { if (goal) newGoal(); }, 4200);
+}
+
+// ======================= INPUT =======================
+const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
+const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const canvas = renderer.domElement;
+let drag = null;
+
+function setRay(e) {
+  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+}
+function pick() {
+  const meshes = [];
+  buddies.forEach(b => b.root.traverse(o => { if (o.isMesh) meshes.push(o); }));
+  const hit = raycaster.intersectObjects(meshes, false)[0];
+  if (!hit) return null;
+  let o = hit.object, index;
+  while (o) {
+    if (index === undefined && o.userData.index !== undefined) index = o.userData.index;
+    if (o.userData.buddy) return { buddy: o.userData.buddy, index: index ?? o.userData.buddy.value - 1 };
+    o = o.parent;
+  }
+  return null;
+}
+function findMergeTarget(b) {
+  let best = null, bestD = Infinity;
+  for (const o of buddies) {
+    if (o === b) continue;
+    const d = Math.hypot(o.root.position.x - b.target.x, o.root.position.z - b.target.z);
+    if (d < (o.radius + b.radius) * 0.9 && d < bestD) { best = o; bestD = d; }
+  }
+  return best;
+}
+
+// NOTE: registered BEFORE OrbitControls so it runs first and can stop camera rotation
+canvas.addEventListener('pointerdown', e => {
+  ensureAudio();
+  if (drag) return;
+  setRay(e);
+  const hit = pick();
+  if (!hit) return;
+  controls.enabled = false;
+  const p = new THREE.Vector3();
+  raycaster.ray.intersectPlane(groundPlane, p);
+  drag = { ...hit, sx: e.clientX, sy: e.clientY, moved: false, id: e.pointerId,
+           offset: new THREE.Vector3().subVectors(hit.buddy.target, p), over: null };
+  canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const b = drag.buddy;
+  if (b.disposed) { endDrag(e, true); return; }
+  if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 10) {
+    drag.moved = true; b.dragging = true; sfx.pick();
+  }
+  if (!drag.moved) return;
+  setRay(e);
+  const p = new THREE.Vector3();
+  if (raycaster.ray.intersectPlane(groundPlane, p)) {
+    b.target.copy(p).add(drag.offset); b.target.y = 0;
+    clampTarget(b.target);
+  }
+  const over = findMergeTarget(b);
+  if (drag.over && drag.over !== over) drag.over.highlight = false;
+  if (over) over.highlight = true;
+  drag.over = over;
+});
+function endDrag(e, cancelled) {
+  if (!drag || (e && e.pointerId !== drag.id)) return;
+  const d = drag; drag = null;
+  controls.enabled = true;
+  try { canvas.releasePointerCapture(d.id); } catch (_) {}
+  buddies.forEach(b => b.highlight = false);
+  const b = d.buddy;
+  if (b.disposed) return;
+  if (d.moved) {
+    b.dragging = false;
+    const over = findMergeTarget(b);
+    if (over && !cancelled) {
+      if (b.value + over.value <= MAX_VALUE) merge(b, over);
+      else { showBanner(`Too big! (max ${MAX_VALUE})`); sfx.nope(); b.hop = { t: 0, dur: 0.5, h: 1 }; b.wiggle = 1; }
+    } else { sfx.land(); b.wiggle = 0.6; }
+  } else if (!cancelled) {
+    split(b, d.index);
+  }
+}
+canvas.addEventListener('pointerup', e => endDrag(e, false));
+canvas.addEventListener('pointercancel', e => endDrag(e, true));
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+const controls = new OrbitControls(camera, canvas);
+controls.target.set(0, 1.5, 0);
+controls.enablePan = false;
+controls.enableDamping = true;
+controls.minDistance = 8; controls.maxDistance = 28;
+controls.minPolarAngle = 0.25; controls.maxPolarAngle = 1.38;
+controls.update();
+
+let interactions = 0;
+function interacted() { if (++interactions === 4) document.getElementById('hint').style.opacity = 0; }
+
+// buttons
+document.getElementById('addBtn').onclick = () => { ensureAudio(); spawnOne(); };
+document.getElementById('tidyBtn').onclick = () => { ensureAudio(); tidy(); };
+const goalBtn = document.getElementById('goalBtn');
+goalBtn.onclick = () => {
+  ensureAudio();
+  if (goal) { goal = null; goalEl.style.display = 'none'; goalBtn.classList.remove('on'); goalBtn.innerHTML = '🎯<span class="lbl"> Challenge</span>'; }
+  else { goalBtn.classList.add('on'); goalBtn.innerHTML = '🛑<span class="lbl"> Stop</span>'; newGoal(); }
+};
+const soundBtn = document.getElementById('soundBtn'), musicBtn = document.getElementById('musicBtn');
+function refreshAudioButtons() {
+  soundBtn.textContent = soundOn ? '🔊' : '🔇'; soundBtn.classList.toggle('off', !soundOn);
+  musicBtn.classList.toggle('off', !musicOn);
+}
+refreshAudioButtons();
+soundBtn.onclick = () => {
+  ensureAudio();
+  soundOn = !soundOn; localStorage.setItem('nb_sound', soundOn ? 'on' : 'off');
+  if (master) master.gain.setTargetAtTime(soundOn ? 1 : 0, actx.currentTime, 0.05);
+  if (!soundOn && 'speechSynthesis' in window) speechSynthesis.cancel();
+  refreshAudioButtons();
+};
+musicBtn.onclick = () => {
+  musicOn = !musicOn; localStorage.setItem('nb_music', musicOn ? 'on' : 'off');
+  if (musicOn) ensureAudio(); else music.stop();
+  refreshAudioButtons();
+};
+document.getElementById('resetBtn').onclick = () => { ensureAudio(); resetWorld(); };
+
+// secret keys for grown-ups: D = dog, C = cat, 1 = add a one
+addEventListener('keydown', e => {
+  ensureAudio();
+  if (e.key === 'd' && buddies.length) dogDelivery(buddies[Math.floor(Math.random() * buddies.length)]);
+  if (e.key === 'c') { const b = buddies[0]; catMeowah(b ? b.target.clone().add(new THREE.Vector3(1.4, 0, 1)) : new THREE.Vector3()); }
+  if (e.key === '1') spawnOne();
+});
+
+function resetWorld() {
+  [...buddies].forEach(b => b.dispose());
+  for (let i = 0; i < 5; i++) setTimeout(() => spawnOne(true), 150 + i * 220);
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// ======================= GO! =======================
+// first tap anywhere starts the sound (browsers require a tap before playing audio)
+for (const ev of ['pointerdown', 'touchend', 'click', 'keydown']) {
+  document.addEventListener(ev, () => { ensureAudio(); if (ev !== 'pointerdown') unlockSpeech(); }, { passive: true });
+}
+// pause sound when the tab / app is hidden
+document.addEventListener('visibilitychange', () => {
+  if (!actx) return;
+  if (document.hidden) { actx.suspend(); if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+  else actx.resume();
+});
+
+// keep tall buddies (like 10s and 20) in view, and step back on narrow phone screens
+function fitCamera(dt) {
+  let H = 1;
+  for (const b of buddies) H = Math.max(H, b.L.height);
+  const pf = portraitFactor();
+  controls.maxDistance = Math.min(50, 28 * pf);
+  const need = Math.min(controls.maxDistance, Math.max(8, H * 1.75 + 5) * pf);
+  const k = 1 - Math.exp(-dt * 2);
+  controls.minDistance += (need - controls.minDistance) * k;
+  const ty = Math.min(5, Math.max(1.5, H * 0.48));
+  controls.target.y += (ty - controls.target.y) * k;
+}
+
+document.getElementById('loading')?.remove();
+resetWorld();
+const clock = new THREE.Clock();
+let simTime = 0;
+function tick(dt) {
+  simTime += dt; const t = simTime;
+  fitCamera(dt);
+  controls.update();
+  for (const b of [...buddies]) b.update(dt, t);
+  separate(dt);
+  for (let i = effects.length - 1; i >= 0; i--) if (!effects[i].update(dt)) effects.splice(i, 1);
+  for (const c of clouds) { c.position.x += c.userData.speed * dt; if (c.position.x > 50) c.position.x = -50; }
+  renderer.render(scene, camera);
+}
+renderer.setAnimationLoop(() => tick(Math.min(clock.getDelta(), 0.05)));
+window.__nb = { buddies, merge, split, dogDelivery, catMeowah, spawnOne, Buddy, tick };
+</script>
+</body>
+</html>
