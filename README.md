@@ -1,4 +1,4 @@
-# Number Buddies 3D 🟥🟧🟨🟩🟦🟪
+# Noah's Number Blocks 🟥🟧🟨🟩🟦🟪
 
 A little 3D number-block game made for Noah. Runs right in the browser — phones, tablets, and computers.
 
@@ -13,7 +13,10 @@ A little 3D number-block game made for Noah. Runs right in the browser — phone
 Every so often, joining blocks brings a *knock knock knock*… **DELIVERY! FOR NOAH!!!** 🐶
 and splitting them brings a surprise **MEOWAH!** 🐱
 
-Grown-up keys: `D` = dog, `C` = cat, `1` = add a One.
+Now and then a square-headed cat pops out of the grass and shouts **"NOAH!"** —
+tap him quick and **every block gets 1 bigger!**
+
+Grown-up keys: `D` = dog, `C` = cat, `N` = Noah cat, `1` = add a One.
 
 ## Custom sounds
 Drop your own recordings into [`sounds/`](sounds/README.md) to replace the robot voice or the music.
